@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dream Build</title>
+<meta name="claude:search" content="Dream Build is a Lagos life-simulation game you play in the browser. You start as a fresh graduate with ₦50,000 and hustle through jobs, random city events and small businesses to reach a savings goal. Styled in danfo yellow and black; similar to hustle and life-sim games like Lagos Life.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--yellow:#F6B800;--ink:#15130E;--green:#0E7A3E;--red:#C73A2B;--bg:#EEF1EC;--card:#FFFFFF;--text:#15130E;--mute:#5E6659;--line:#D5DACF;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11130F;--card:#1B1E18;--text:#F1F2EC;--mute:#A3AA9C;--line:#2E3329;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11130F;--card:#1B1E18;--text:#F1F2EC;--mute:#A3AA9C;--line:#2E3329;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:0 14px 40px}
+header{background:repeating-linear-gradient(-45deg,var(--yellow) 0 18px,var(--ink) 18px 26px);margin:0 -14px 14px;padding:14px}
+header h1{margin:0;display:inline-block;background:var(--yellow);color:var(--ink);padding:2px 12px;font-size:26px;font-weight:900;letter-spacing:-.5px}
+.sub{margin:6px 0 0;display:inline-block;background:var(--ink);color:var(--yellow);padding:2px 10px;font-size:13px}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:12px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.big{font-size:30px;font-weight:900;color:var(--green)}
+.mute{color:var(--mute);font-size:13px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--green)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.stat b{font-size:14px}
+.stat .bar i{background:var(--yellow)}
+.stat.low .bar i{background:var(--red)}
+h2{font-size:17px;margin:0 0 8px}
+button{font:inherit;cursor:pointer;color:var(--text)}
+.act{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:10px 12px;margin-bottom:8px;min-height:48px}
+.act:hover:not(:disabled){background:var(--yellow);color:var(--ink)}
+.act:focus-visible,.pri:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.act:disabled{opacity:.45;cursor:not-allowed}
+.act b{display:block}
+.act span{font-size:13px;color:var(--mute)}
+.act:hover:not(:disabled) span{color:var(--ink)}
+.slots{display:flex;gap:6px;margin:6px 0 0}
+.slots i{width:26px;height:8px;border-radius:4px;background:var(--line)}
+.slots i.on{background:var(--ink)}
+@media (prefers-color-scheme:dark){.slots i.on{background:var(--yellow)}}
+.event{border-color:var(--red);border-width:3px}
+.event h2{color:var(--red)}
+.log p{margin:0 0 6px;font-size:14px}
+.log p:first-child{font-weight:700}
+.pri{background:var(--yellow);color:var(--ink);border:2px solid var(--ink);border-radius:6px;padding:12px 18px;font-weight:800;width:100%}
+.end{text-align:center}
+.end h2{font-size:24px}
+.link{background:none;border:0;text-decoration:underline;color:var(--mute);font-size:13px;padding:8px 0}
+.card.top{align-items:center}
+input{width:100%;font:inherit;padding:10px;margin-bottom:8px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--text)}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row .act{margin-bottom:0;text-align:center}
+.small{background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:6px 10px;font-size:13px}
+.lb{padding-left:22px;margin:8px 0 0}
+.lb li{padding:4px 0}
+.lb span{float:right;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Dream Build</h1><br><span class="sub">Lagos hustle simulator</span></header>
+<div id="auth"></div>
+<div id="app"></div>
+<div id="board"></div>
+</main>
+<script>
+/* ---------- Tweak these numbers to change the whole game ---------- */
+var CFG={goal:3000000,days:120,start:50000,living:3000,slots:3};
+var BIZ=[
+ {id:"pos",name:"POS stand",cost:100000,inc:4500},
+ {id:"shop",name:"Provision store",cost:250000,inc:11000},
+ {id:"fash",name:"Fashion label",cost:800000,inc:34000},
+ {id:"logi",name:"Dispatch bikes",cost:2000000,inc:90000}
+];
+var KEY="dreamBuildSave1";
+var s,armed=false;
+function fresh(){return{day:1,slot:0,money:CFG.start,energy:80,health:80,rep:5,skill:0,biz:{},log:[`Day 1. You’ve got ${fmt(CFG.start)} and big plans. Make it count.`],ev:null,over:null}}
+function fmt(n){return"₦"+Math.round(n).toLocaleString("en-NG")}
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function cl(n){return Math.max(0,Math.min(100,n))}
+function say(m){s.log.unshift(m);s.log=s.log.slice(0,6)}
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}
+ if(sb&&user){sb.from("saves").upsert({user_id:user.id,state:s,updated_at:new Date().toISOString()}).then(function(){},function(){})}
+}
+function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
+
+/* ---------- Daily actions (each uses one time slot) ---------- */
+var ACTS=[
+ {l:"Do a gig",d:"Freelance or office errand work. Costs 25 energy.",can:function(){return s.energy>=25},
+  run:function(){var p=rnd(4000,7000)*(1+.15*s.skill)*(1+s.rep/200);s.energy-=25;s.money+=p;say(`You did a gig and earned ${fmt(p)}.`)}},
+ {l:"Street hustle",d:"Risky resale deal. Costs 30 energy. Could pay big or flop.",can:function(){return s.energy>=30},
+  run:function(){s.energy-=30;if(Math.random()<.5){var p=rnd(12000,20000);s.money+=p;say(`The hustle landed. You made ${fmt(p)}.`)}else{var l=Math.min(s.money,3000);s.money-=l;s.rep=cl(s.rep-2);say(`The buyer vanished. You lost ${fmt(l)} and some trust.`)}}},
+ {l:"Learn a skill",d:"₦2,000 for data and a course. Gig pay goes up 15% each time.",can:function(){return s.money>=2000&&s.energy>=20},
+  run:function(){s.money-=2000;s.energy-=20;s.skill++;say(`Skill level ${s.skill} unlocked. Your gigs pay better now.`)}},
+ {l:"Network",d:"₦1,500 for transport and drinks. Boosts reputation by 3.",can:function(){return s.money>=1500&&s.energy>=15},
+  run:function(){s.money-=1500;s.energy-=15;s.rep=cl(s.rep+3);say("You met useful people. Your name travels further now.")}},
+ {l:"Eat well",d:"₦2,000 for a proper meal. Health +6, energy +15.",can:function(){return s.money>=2000},
+  run:function(){s.money-=2000;s.health=cl(s.health+6);s.energy=cl(s.energy+15);say("Good food, good mood. You feel stronger.")}},
+ {l:"Rest",d:"Free. Energy +35, health +3.",can:function(){return true},
+  run:function(){s.energy=cl(s.energy+35);s.health=cl(s.health+3);say("You rested. The body keeps the score.")}}
+];
+
+/* ---------- Random night events ---------- */
+var EVENTS=[
+ {t:"NEPA took light",d:"No power tonight and your phone is at 4%.",ch:[
+  {l:"Buy fuel for the generator (₦3,000)",can:function(){return s.money>=3000},f:function(){s.money-=3000;return"You ran the generator and slept fine."}},
+  {l:"Manage in the dark",f:function(){s.energy=cl(s.energy-15);return"Hot, dark and sleepless. Energy dropped."}}]},
+ {t:"Police checkpoint",d:"An officer waves your danfo down and asks to “see your particulars”.",ch:[
+  {l:"Settle with ₦2,000",can:function(){return s.money>=2000},f:function(){s.money-=2000;return"You paid and kept moving."}},
+  {l:"Stand your ground",f:function(){if(Math.random()<.5){s.rep=cl(s.rep+1);return"You knew your rights. They let you go."}var l=Math.min(s.money,6000);s.money-=l;return`It went badly. You lost ${fmt(l)} and an hour.`}}]},
+ {t:"“Double your money” offer",d:"A stranger on WhatsApp promises 2× returns in 24 hours.",ch:[
+  {l:"Invest ₦10,000",can:function(){return s.money>=10000},f:function(){s.money-=10000;if(Math.random()<.1){s.money+=40000;return"Shocking. It actually paid out ₦40,000."}return"Blocked. The money is gone. Lesson learned."}},
+  {l:"Ignore it",f:function(){s.rep=cl(s.rep+1);return"You trusted your instincts. Street smart."}}]},
+ {t:"Lucky break",d:"An old friend refers you to a client who pays on the spot.",ch:[
+  {l:"Take the job",f:function(){s.money+=15000;return"Easy ₦15,000. Sometimes things go right."}}]},
+ {t:"Family needs help",d:"A relative calls about school fees and needs ₦5,000.",ch:[
+  {l:"Send ₦5,000",can:function(){return s.money>=5000},f:function(){s.money-=5000;s.rep=cl(s.rep+2);return"You sent it. Family remembers who showed up."}},
+  {l:"Say you can’t",f:function(){s.rep=cl(s.rep-2);return"They understood, but the call was awkward."}}]},
+ {t:"Mainland flood",d:"Heavy rain floods your road and your shoes are soaked.",ch:[
+  {l:"Wade through",f:function(){s.energy=cl(s.energy-20);s.health=cl(s.health-3);return"You got home, but it cost you energy."}}]},
+ {t:"Fuel price hike",d:"Transport fares jump overnight.",ch:[
+  {l:"Pay up (₦2,500)",f:function(){var l=Math.min(s.money,2500);s.money-=l;return`Fares went up. You paid ${fmt(l)} extra.`}}]}
+];
+
+/* ---------- Game flow ---------- */
+function act(i){
+ if(s.ev||s.over)return;
+ var a=ACTS[i];if(!a.can())return;
+ a.run();s.slot++;
+ afterChange();
+ if(!s.over&&s.slot>=CFG.slots)night();
+ render();save();
+}
+function buy(i){
+ if(s.ev||s.over)return;
+ var b=BIZ[i];if(s.biz[b.id]||s.money<b.cost)return;
+ s.money-=b.cost;s.biz[b.id]=1;say(`You opened a ${b.name}. It earns ${fmt(b.inc)} every night.`);
+ render();save();
+}
+function afterChange(){
+ if(s.money>=CFG.goal)s.over="win";
+ else if(s.health<=0)s.over="health";
+}
+function night(){
+ var inc=0;BIZ.forEach(function(b){if(s.biz[b.id])inc+=b.inc});
+ if(inc){s.money+=inc;say(`Night: your businesses made ${fmt(inc)}.`)}
+ if(s.money>=CFG.living){s.money-=CFG.living}else{s.money=0;s.health=cl(s.health-8);say("You couldn’t cover your living costs and skipped meals. Health -8.")}
+ if(s.energy<15){s.health=cl(s.health-4);say("You pushed too hard. Health -4.")}
+ s.energy=cl(s.energy+30);s.slot=0;s.day++;
+ afterChange();
+ if(!s.over&&s.day>CFG.days)s.over="time";
+ if(!s.over&&Math.random()<.65)s.ev=EVENTS[rnd(0,EVENTS.length-1)];
+}
+function pick(i){
+ var c=s.ev.ch[i];if(c.can&&!c.can())return;
+ say(c.f());s.ev=null;afterChange();render();save();
+}
+function restart(){
+ if(!armed){armed=true;render();return}
+ armed=false;s=fresh();render();save();
+}
+
+/* ---------- Rendering ---------- */
+function stat(n,v){return`<div class="stat ${v<25?"low":""}"><b>${n} ${Math.round(v)}</b><div class="bar"><i style="width:${v}%"></i></div></div>`}
+function render(){
+ var a=document.getElementById("app"),h="";
+ if(s.over==="win"&&!s.submitted&&user&&sb){s.submitted=true;submitScore()}
+ if(s.over){
+  var m={win:["You made it!",`You reached ${fmt(CFG.goal)} on day ${s.day}. Dream built.`],health:["You collapsed.","Your health hit zero. Rest is part of the hustle."],time:["Time’s up.",`${CFG.days} days passed and you ended with ${fmt(s.money)}. Try a different strategy.`]}[s.over];
+  a.innerHTML=`<div class="card end"><h2>${m[0]}</h2><p>${m[1]}</p>${s.over==="win"&&!user?'<p class="mute">Sign in above to add your score to the leaderboard.</p>':""}<button class="pri" onclick="armed=false;s=fresh();render();save()">Play again</button></div>`;return;
+ }
+ var pct=Math.min(100,s.money/CFG.goal*100);
+ h+=`<div class="card"><div class="top"><div><div class="mute">Cash</div><div class="big">${fmt(s.money)}</div></div><div style="text-align:right"><b>Day ${s.day}</b> of ${CFG.days}<div class="slots">`;
+ for(var i=0;i<CFG.slots;i++)h+=`<i class="${i<CFG.slots-s.slot?"on":""}"></i>`;
+ h+=`</div><div class="mute">${CFG.slots-s.slot} actions left</div></div></div>
+ <div class="bar"><i style="width:${pct}%"></i></div><div class="mute">Goal: ${fmt(CFG.goal)}</div>
+ <div class="stats">${stat("Energy",s.energy)}${stat("Health",s.health)}${stat("Reputation",s.rep)}<div class="stat"><b>Skill level ${s.skill}</b><div class="mute">Raises gig pay</div></div></div></div>`;
+ if(s.ev){
+  h+=`<div class="card event"><h2>${s.ev.t}</h2><p>${s.ev.d}</p>`;
+  s.ev.ch.forEach(function(c,i){h+=`<button class="act" onclick="pick(${i})" ${c.can&&!c.can()?"disabled":""}><b>${c.l}</b></button>`});
+  h+=`</div>`;
+ }
+ h+=`<div class="card"><h2>What will you do?</h2>`;
+ ACTS.forEach(function(x,i){h+=`<button class="act" onclick="act(${i})" ${s.ev||!x.can()?"disabled":""}><b>${x.l}</b><span>${x.d}</span></button>`});
+ h+=`</div><div class="card"><h2>Build a business</h2>`;
+ BIZ.forEach(function(b,i){
+  var own=s.biz[b.id];
+  h+=`<button class="act" onclick="buy(${i})" ${own||s.ev||s.money<b.cost?"disabled":""}><b>${b.name}${own?" (owned)":""}</b><span>${fmt(b.cost)} to open. Earns ${fmt(b.inc)} every night.</span></button>`;
+ });
+ h+=`</div><div class="card log"><h2>Your story</h2>${s.log.map(function(l){return`<p>${l}</p>`}).join("")}</div>
+ <button class="link" onclick="restart()">${armed?"Tap again to confirm restart":"Restart game"}</button>`;
+ a.innerHTML=h;
+}
+/* ---------- Supabase: login, cloud save, leaderboard ---------- */
+var SB_URL="https://dihudoebuvpjnkcykczr.supabase.co";
+var SB_KEY="sb_publishable_MnkuE86rdVVSMGttZz3eWQ_7JJb51-D";
+var sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
+var user=null,uname="",authMsg="",lastEmail="",board=[],boardMsg="";
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+
+function renderAuth(){
+ var a=document.getElementById("auth");
+ if(!sb){a.innerHTML=`<div class="card"><b>Offline mode</b><div class="mute">Cloud features couldn’t load. Progress saves on this device.</div></div>`;return}
+ if(user){a.innerHTML=`<div class="card top"><div><b>${esc(uname)}</b><div class="mute">Progress saves to your account</div></div><button class="small" onclick="signOut()">Sign out</button></div>`;return}
+ a.innerHTML=`<div class="card"><h2>Save your progress and join the leaderboard</h2>
+ <button class="pri" onclick="google()">Continue with Google</button>
+ <p class="mute" style="text-align:center;margin:8px 0">or use email</p>
+ <input id="em" type="email" placeholder="Email" autocomplete="email" value="${esc(lastEmail)}">
+ <input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+ <div class="row"><button class="act" onclick="emailAuth(false)"><b>Sign in</b></button><button class="act" onclick="emailAuth(true)"><b>Create account</b></button></div>
+ ${authMsg?`<div class="mute" role="status">${esc(authMsg)}</div>`:""}
+ <div class="mute">Playing as guest: progress saves on this device only.</div></div>`;
+}
+function google(){sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}})}
+async function emailAuth(create){
+ var em=document.getElementById("em").value.trim(),pw=document.getElementById("pw").value;lastEmail=em;
+ if(!em||pw.length<6){authMsg="Enter your email and a password of at least 6 characters.";renderAuth();return}
+ var r=create?await sb.auth.signUp({email:em,password:pw}):await sb.auth.signInWithPassword({email:em,password:pw});
+ if(r.error)authMsg=r.error.message;
+ else if(create&&!r.data.session)authMsg="Check your email to confirm your account, then sign in.";
+ else authMsg="";
+ renderAuth();
+}
+function signOut(){sb.auth.signOut()}
+async function onUser(u){
+ user=u;authMsg="";
+ if(u){
+  uname=(u.email||"Player").split("@")[0];
+  try{var p=await sb.from("profiles").select("username").eq("id",u.id).maybeSingle();if(p.data&&p.data.username)uname=p.data.username}catch(e){}
+  try{var c=await sb.from("saves").select("state").eq("user_id",u.id).maybeSingle();
+   if(c.data&&c.data.state){s=c.data.state;armed=false}else save()}catch(e){}
+ }
+ renderAuth();render();
+}
+async function loadBoard(){
+ if(!sb)return;
+ var r=await sb.from("leaderboard").select("username,days_taken,final_cash").order("days_taken",{ascending:true}).order("final_cash",{ascending:false}).limit(10);
+ board=r.data||[];boardMsg=r.error?"Couldn’t load the leaderboard.":"";renderBoard();
+}
+function renderBoard(){
+ var b=document.getElementById("board");
+ if(!sb){b.innerHTML="";return}
+ b.innerHTML=`<div class="card"><div class="top"><h2>Top players</h2><button class="small" onclick="loadBoard()">Refresh</button></div><div class="mute">Ranked by fewest days to reach ${fmt(CFG.goal)}.</div>`+
+ (board.length?`<ol class="lb">${board.map(function(x){return`<li><b>${esc(x.username)}</b><span>${x.days_taken} days · ${fmt(x.final_cash)}</span></li>`}).join("")}</ol>`:`<p class="mute">${boardMsg||"No winners yet. Be the first."}</p>`)+`</div>`;
+}
+async function submitScore(){
+ try{
+  var r=await sb.from("leaderboard").insert({user_id:user.id,username:uname,days_taken:s.day,final_cash:Math.round(s.money)});
+  if(!r.error)say("Your win is on the leaderboard.");
+ }catch(e){}
+ save();render();loadBoard();
+}
+
+s=load()||fresh();
+renderAuth();render();renderBoard();
+if(sb){
+ sb.auth.onAuthStateChange(function(ev,sess){
+  var u=sess?sess.user:null;
+  if((u&&user&&u.id===user.id)||(!u&&!user))return;
+  setTimeout(function(){onUser(u)},0);
+ });
+ loadBoard();
+}
+</script>
+</body>
+</html>
