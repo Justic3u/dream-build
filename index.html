@@ -356,7 +356,7 @@ for(var ri=0;ri<rainCount;ri++){var rk=ri*6,rx=(Math.random()-.5)*54,ry=4+Math.r
 var rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute("position",new THREE.BufferAttribute(rainPositions,3));
 rainLines=new THREE.LineSegments(rainGeometry,new THREE.LineBasicMaterial({color:0xb8d6ed,transparent:true,opacity:.5,depthWrite:false}));rainLines.frustumCulled=false;rainLines.visible=false;weatherGroup.add(rainLines);
 CUR=weatherCUR;
-function setWeatherMode(next){weatherMode=(next+weatherNames.length)%weatherNames.length;lastWeatherVisual=-1;toast("Weather changed: "+weatherNames[weatherMode])}
+function setWeatherMode(next){weatherMode=(next+weatherNames.length)%weatherNames.length;lastWeatherVisual=-1;toast(weatherMode===2?"Heavy rain: reduced grip. Brake earlier and leave more room.":"Weather changed: "+weatherNames[weatherMode])}
 $("weatherb").addEventListener("click",function(){setWeatherMode(weatherMode+1)});
 function updateWeatherVisuals(px,pz,dt){
  var isStreet=cur==="street",wet=isStreet&&weatherMode===2;
@@ -713,12 +713,14 @@ function update(dt){
  if(len<.12||mapOn){vx=vz=0}
  var moving=false,sw=0,L=me.userData.legs,A=me.userData.arms;
  if(car.in){
-  var thr=-vz,stv=vx;
+  var thr=-vz,stv=vx,roadWet=cur==="street"&&weatherMode===2,driveGrip=roadWet?.68:1;
   if(busy){thr=0;stv=0}
-  car.v+=thr*(thr>0?11:15)*dt;if(!thr)car.v-=Math.sign(car.v)*Math.min(Math.abs(car.v),7*dt);
-  car.v=clamp(car.v,-5,15);
+  /* Rain reduces acceleration, steering grip and braking effectiveness, extending stopping distance. */
+  car.v+=thr*(thr>0?11:15)*driveGrip*dt;
+  if(!thr)car.v-=Math.sign(car.v)*Math.min(Math.abs(car.v),(roadWet?4.4:7)*dt);
+  car.v=clamp(car.v,-5,roadWet?12:15);
   if(cur==="street"){crossers.forEach(function(w){if(w.state!=="crossing")return;var dx=w.p.position.x-(car.x+Math.sin(car.h)*2.4),dz=w.p.position.z-(car.z+Math.cos(car.h)*2.4);if(Math.hypot(dx,dz)<11)car.v*=Math.max(0,1-dt*12)})}
-  car.h-=stv*Math.min(1,Math.abs(car.v)/5)*1.8*dt*(car.v>=0?1:-1);
+  car.h-=stv*Math.min(1,Math.abs(car.v)/5)*1.8*driveGrip*dt*(car.v>=0?1:-1);
   var nextX=clamp(car.x+Math.sin(car.h)*car.v*dt,-126,126),nextZ=clamp(car.z+Math.cos(car.h)*car.v*dt,-52,52);
   if(cur==="street"){cc1.x=cc2.x=1e5;if(vehicleBlocked(ride,nextX,nextZ,car.h,s)){nextX=car.x;nextZ=car.z;car.v=0}}
   car.x=nextX;car.z=nextZ;
@@ -752,11 +754,12 @@ function update(dt){
  if(cur==="street"){
   var phase=tt%12,horizontalGreen=phase<5.2,verticalGreen=phase>=6&&phase<11.2;
   traffic.forEach(function(o){
-   var target=o.speed,atMain=o.axis==="x"?Math.abs(o.lane-7)<2:Math.abs(o.lane)<2;
+   var wetRoad=weatherMode===2,weatherSpeed=wetRoad?.72:weatherMode===1?.9:1;
+   var target=o.speed*weatherSpeed,atMain=o.axis==="x"?Math.abs(o.lane-7)<2:Math.abs(o.lane)<2;
    if(atMain){var green=o.axis==="x"?horizontalGreen:verticalGreen,stopAt=o.dir>0?-7:7,dist=(stopAt-o.pos)*o.dir;if(!green&&dist>-1&&dist<9)target=0;else if(dist>=9&&dist<15)target=o.speed*.45;}
    /* Yield before the marked crossing; do not enter the pedestrian's path. */
    if(o.axis==="x"&&Math.abs(o.lane-7)<2){crossers.forEach(function(w){if(w.state!=="crossing")return;var ahead=(w.p.position.x-o.pos)*o.dir;if(ahead>0&&ahead<22&&Math.abs(w.p.position.z-o.lane)<2.7)target=0;});}
-   traffic.forEach(function(other){if(other===o||other.axis!==o.axis||Math.abs(other.lane-o.lane)>.2||other.dir!==o.dir)return;var gap=(other.pos-o.pos)*o.dir;if(gap>0&&gap<7)target=Math.min(target,Math.max(0,other.currentSpeed*(gap-2)/5));});
+   traffic.forEach(function(other){if(other===o||other.axis!==o.axis||Math.abs(other.lane-o.lane)>.2||other.dir!==o.dir)return;var gap=(other.pos-o.pos)*o.dir,safeGap=wetRoad?11:7,brakeGap=wetRoad?3.5:2;if(gap>0&&gap<safeGap)target=Math.min(target,Math.max(0,other.currentSpeed*(gap-brakeGap)/(safeGap-brakeGap)));});
    o.currentSpeed+=(target-o.currentSpeed)*Math.min(1,dt*3.5);
    var proposed=o.pos+o.dir*o.currentSpeed*dt,candidateX=o.axis==="x"?proposed:o.lane,candidateZ=o.axis==="x"?o.lane:proposed;
    /* Traffic checks buildings, trees, parked/moving cars and pedestrians before advancing. */
