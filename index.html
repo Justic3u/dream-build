@@ -69,6 +69,7 @@ renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmic
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.insertBefore(renderer.domElement,document.body.firstChild);
 var scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,600);
+var camYaw=0,camPitch=.52,camDistance=10,camTarget=new THREE.Vector3(0,1.1,0),camDrag=null;
 scene.add(new THREE.HemisphereLight(0xfff3dc,0x56483a,.65));
 var sun=new THREE.DirectionalLight(0xfff0d8,.95);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;
 var sc=sun.shadow.camera;sc.left=-14;sc.right=14;sc.top=12;sc.bottom=-12;sc.far=60;scene.add(sun);scene.add(sun.target);
@@ -340,7 +341,7 @@ function go(n,x,z,msg){
  setTimeout(function(){
   SC[cur].g.visible=false;cur=n;var s=SC[n];s.g.visible=true;
   scene.background=new THREE.Color(s.bg);scene.fog=s.fog?new THREE.Fog(s.bg,120,340):null;
-  me.position.set(x,0,z);cam.position.set(x*.7,7.5,z+8.5);act=null;$("prog").style.display="none";
+  me.position.set(x,0,z);me.visible=true;if(me.parent!==scene)scene.add(me);camTarget.set(x,1.1,z);act=null;$("prog").style.display="none";
   join(n);$("fade").style.opacity=0;busy=false;toast(msg||s.title);
  },220);
 }
@@ -396,6 +397,13 @@ stick.addEventListener("pointermove",function(e){if(e.pointerId===sid)sMove(e)})
 function sEnd(e){if(e.pointerId!==sid)return;sid=null;jx=jz=0;knob.style.left="34px";knob.style.top="34px"}
 stick.addEventListener("pointerup",sEnd);stick.addEventListener("pointercancel",sEnd);
 addEventListener("resize",function(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();fitMap()});
+/* Orbit camera: drag on the world to look around; mouse wheel zooms. */
+renderer.domElement.style.cursor="grab";
+renderer.domElement.addEventListener("pointerdown",function(e){if(mapOn||(e.pointerType==="mouse"&&e.button!==0))return;camDrag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);renderer.domElement.style.cursor="grabbing"});
+renderer.domElement.addEventListener("pointermove",function(e){if(!camDrag||camDrag.id!==e.pointerId)return;var dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;camYaw-=dx*.006;camPitch=clamp(camPitch+dy*.005,-.05,1.15)});
+function endCamDrag(e){if(camDrag&&camDrag.id===e.pointerId){camDrag=null;renderer.domElement.style.cursor="grab"}}
+renderer.domElement.addEventListener("pointerup",endCamDrag);renderer.domElement.addEventListener("pointercancel",endCamDrag);
+renderer.domElement.addEventListener("wheel",function(e){e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.012,5,28)},{passive:false});
 
 /* ---------- multiplayer and chat (Supabase Realtime) ---------- */
 var SB_URL="https://dihudoebuvpjnkcykczr.supabase.co",SB_KEY="sb_publishable_MnkuE86rdVVSMGttZz3eWQ_7JJb51-D";
@@ -564,11 +572,13 @@ function update(dt){
  }else if(car.in)p=Math.abs(car.v)<3?"Get out of the car":"Driving. Slow down to get out";
  else if(near&&!busy)p=near.msg();
  if(p!==lastP){lastP=p;var e=$("prompt");e.textContent=p;e.style.display=p?"block":"none"}
- var px=me.position.x,pz=me.position.z,ch=car.in?11:7.5,cd=car.in?12.5:8.5;
+ var px=me.position.x,pz=me.position.z;
+ me.visible=!car.in;
  sun.position.set(px-5,12,pz+6);sun.target.position.set(px,0,pz);
- cam.position.x+=(px*.7-cam.position.x)*Math.min(1,dt*4);
- cam.position.z+=(pz+cd-cam.position.z)*Math.min(1,dt*4);cam.position.y+=(ch-cam.position.y)*Math.min(1,dt*3);
- cam.lookAt(px*.7,1,pz);
+ camTarget.set(px,1.1,pz);
+ var followDist=camDistance*(car.in?1.35:1),cp=Math.cos(camPitch);
+ var desiredCam=new THREE.Vector3(camTarget.x+Math.sin(camYaw)*cp*followDist,camTarget.y+Math.sin(camPitch)*followDist,camTarget.z+Math.cos(camYaw)*cp*followDist);
+ cam.position.lerp(desiredCam,Math.min(1,dt*7));cam.lookAt(camTarget);
  updatePins();netStep(dt,moving);updOthers(dt);
 }
 function loop(){requestAnimationFrame(loop);update(Math.min(clock.getDelta(),.05));renderer.render(scene,mapOn?omap:cam)}
