@@ -461,7 +461,7 @@ function vehicleBlocked(g,x,z,yaw,roomData){
   if(vehicleBoxesOverlap(x,z,yaw,hw,hl,other))return true;
  }
  for(var k=0;k<humanTargets.length;k++){
-  var p=humanTargets[k];if(p===me||p.parent!==roomData.g||!p.visible)continue;
+  var p=humanTargets[k];if(p.parent!==roomData.g||!p.visible)continue;
   if(pointInsideVehicleAt(p.position.x,p.position.z,p.userData.collisionRadius||.45,x,z,yaw,hw,hl))return true;
  }
  return false;
