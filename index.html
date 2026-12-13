@@ -462,7 +462,7 @@ stick.addEventListener("pointerup",sEnd);stick.addEventListener("pointercancel",
 addEventListener("resize",function(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();fitMap()});
 /* Orbit camera: drag on the world to look around; mouse wheel zooms. */
 renderer.domElement.style.cursor="grab";
-renderer.domElement.addEventListener("pointerdown",function(e){if(mapOn||(HOME&&HOME[cur])||(e.pointerType==="mouse"&&e.button!==0))return;camDrag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);renderer.domElement.style.cursor="grabbing"});
+renderer.domElement.addEventListener("pointerdown",function(e){if(mapOn||(e.pointerType==="mouse"&&e.button!==0))return;camDrag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);renderer.domElement.style.cursor="grabbing"});
 renderer.domElement.addEventListener("pointermove",function(e){if(!camDrag||camDrag.id!==e.pointerId)return;var dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;camYaw-=dx*.0022;camPitch=clamp(camPitch+dy*.002,-.05,1.15)});
 function endCamDrag(e){if(camDrag&&camDrag.id===e.pointerId){camDrag=null;renderer.domElement.style.cursor="grab"}}
 renderer.domElement.addEventListener("pointerup",endCamDrag);renderer.domElement.addEventListener("pointercancel",endCamDrag);
@@ -685,8 +685,9 @@ function update(dt){
   sun.castShadow=false;
   sun.position.set(-5,12,6);sun.target.position.set(0,0,0);
   camTarget.set(0,1.1,0);
-  var roomDist=cur==="kitchen"?10.2:cur==="living"?9.4:7.8,roomPitch=.52,roomCP=Math.cos(roomPitch);
-  var indoorCam=new THREE.Vector3(0,camTarget.y+Math.sin(roomPitch)*roomDist,Math.cos(roomPitch)*roomDist);
+  var roomDist=cur==="kitchen"?10.2:cur==="living"?9.4:7.8,roomPitch=camPitch,roomCP=Math.cos(roomPitch);
+  /* Manual orbit changes only the viewing angle; the room group and its walls remain fixed. */
+  var indoorCam=new THREE.Vector3(Math.sin(camYaw)*roomCP*roomDist,camTarget.y+Math.sin(roomPitch)*roomDist,Math.cos(camYaw)*roomCP*roomDist);
   cam.position.lerp(indoorCam,Math.min(1,dt*8));cam.lookAt(camTarget);
  }else{
   sun.castShadow=true;
