@@ -542,7 +542,7 @@ function update(dt){
   moving=!!(vx||vz);var B=s.b;
   me.position.x=clamp(me.position.x+vx*4.6*dt,B.x0,B.x1);me.position.z=clamp(me.position.z+vz*4.6*dt,B.z0,B.z1);
   push(me.position,.45,s.col);
-  if(moving){var a=Math.atan2(vx,vz),d=a-me.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));me.rotation.y+=d*Math.min(1,dt*12)}
+  if(moving){var a=Math.atan2(vx,vz),d=a-me.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));me.rotation.y+=d*Math.min(1,dt*12);/* Smoothly swing the camera behind the direction of travel. */var followYaw=Math.atan2(-vx,-vz),camDiff=followYaw-camYaw;camDiff=Math.atan2(Math.sin(camDiff),Math.cos(camDiff));camYaw+=camDiff*Math.min(1,dt*3.5)}
   sw=moving?Math.sin(tt*11):0;L[0].rotation.x=sw*.7;L[1].rotation.x=-sw*.7;me.position.y=moving?Math.abs(sw)*.06:0;
   if(act){
    var st=act.st;
