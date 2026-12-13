@@ -232,10 +232,10 @@ cityBuilding(-62,46,13,8,6,0xDDAA78,0x7B3E2A,"Lagos Cinema");
 cityBuilding(-12,46,15,8,5.8,0xC5D9B5,0x477348,"Community School");
 cityBuilding(43,46,16,8,6.2,0xE6C6A8,0x8B5140,"Lagos Fire Service");
 cityBuilding(101,46,13,8,6.5,0xB7D8D5,0x2E6D6A,"Lekki Plaza");
-flat(26,18,0xD8C69A,112,.035,13);sign("LEKKI BEACH",112,4.5,4,7);
-[[-120,18],[-104,18],[104,18],[120,18]].forEach(function(a){cyl(.25,.32,2.8,0x8B5A2B,a[0],1.4,a[1]);ball(1.5,0x2F8B50,a[0],3.2,a[1],null,1.2,.45,1.2);colC(a[0],a[1],.45)});
-flat(22,16,0x5FA24D,65,.035,14);sign("FREEDOM PARK",65,3.2,6,6);
-[[58,10],[72,10],[58,18],[72,18]].forEach(function(a){cyl(.2,.25,1.5,0x6B4423,a[0],.75,a[1]);ball(.95,0x2F7D3A,a[0],2.1,a[1]);colC(a[0],a[1],.5)});
+flat(26,18,0xD8C69A,112,.035,-15);sign("LEKKI BEACH",112,4.5,-24,7);
+[[-120,-15],[-104,-15],[104,-15],[120,-15]].forEach(function(a){cyl(.25,.32,2.8,0x8B5A2B,a[0],1.4,a[1]);ball(1.5,0x2F8B50,a[0],3.2,a[1],null,1.2,.45,1.2);colC(a[0],a[1],.45)});
+flat(22,16,0x5FA24D,65,.035,20);sign("FREEDOM PARK",65,3.2,12,6);
+[[58,16],[72,16],[58,24],[72,24]].forEach(function(a){cyl(.2,.25,1.5,0x6B4423,a[0],.75,a[1]);ball(.95,0x2F7D3A,a[0],2.1,a[1]);colC(a[0],a[1],.5)});
 for(var lx=-120;lx<=120;lx+=20){[-28,28].forEach(function(z){cyl(.1,.12,5,0x55565B,lx,2.5,z);box(.9,.12,.12,0x55565B,lx+.35,4.9,z);glow(.55,.12,.12,0xFFF1A8,lx+.65,4.85,z)})}
 for(var tx=-118;tx<=118;tx+=16){[-40,40].forEach(function(z){cyl(.18,.22,1.4,0x6B4423,tx,.7,z);ball(.9,0x2F7D3A,tx,2.1,z);colC(tx,z,.45)})}
 /* Refinery skyline */
@@ -368,7 +368,7 @@ var keys={},jx=0,jz=0;
 addEventListener("keydown",function(e){if(document.activeElement&&document.activeElement.id==="cin")return;var k=e.key.toLowerCase();if(k==="e"||k===" "||k==="enter"){doAct();e.preventDefault()}keys[k]=1});
 addEventListener("keyup",function(e){keys[e.key.toLowerCase()]=0});
 $("act").addEventListener("pointerdown",function(e){e.preventDefault();doAct()});
-var LOC=[["Home",-34,-8,"🏠"],["Mama Nkechi’s Shop",-8,-8,"🛒"],["Mama Put Kitchen",4,-8,"🍲"],["Auto Park",16,-8,"🚗"],["Eko Market",28,-8,"🥬"],["Unity Park",-22,14,"🌳"],["Filling Station",38,14,"⛽"],["Ikeja City Mall",-112,-47,"🏬"],["Computer Village",-62,-47,"💻"],["Balogun Market",-12,-47,"🛍️"],["General Hospital",43,-47,"🏥"],["Police Station",101,-47,"🚓"],["Ojota Bus Terminal",-112,46,"🚌"],["Lagos Cinema",-62,46,"🎬"],["Community School",-12,46,"🏫"],["Freedom Park",65,14,"🌳"],["Lekki Beach",112,13,"🏖️"],["Lekki Plaza",101,46,"🏢"]];
+var LOC=[["Home",-34,-8,"🏠"],["Mama Nkechi’s Shop",-8,-8,"🛒"],["Mama Put Kitchen",4,-8,"🍲"],["Auto Park",16,-8,"🚗"],["Eko Market",28,-8,"🥬"],["Unity Park",-22,14,"🌳"],["Filling Station",38,14,"⛽"],["Ikeja City Mall",-112,-47,"🏬"],["Computer Village",-62,-47,"💻"],["Balogun Market",-12,-47,"🛍️"],["General Hospital",43,-47,"🏥"],["Police Station",101,-47,"🚓"],["Ojota Bus Terminal",-112,46,"🚌"],["Lagos Cinema",-62,46,"🎬"],["Community School",-12,46,"🏫"],["Freedom Park",65,20,"🌳"],["Lekki Beach",112,-15,"🏖️"],["Lekki Plaza",101,46,"🏢"]];
 var mapOn=false,omap=new THREE.OrthographicCamera(-50,50,30,-30,1,300),opins={};
 function fitMap(){var a=innerWidth/innerHeight;omap.left=-135;omap.right=135;omap.top=135/a;omap.bottom=-135/a;omap.updateProjectionMatrix()}
 omap.up.set(0,0,-1);omap.position.set(0,120,3);omap.lookAt(0,0,3);omap.updateMatrixWorld();fitMap();
