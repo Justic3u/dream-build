@@ -517,8 +517,11 @@ $("cin").addEventListener("keydown",function(e){if(e.key==="Enter"){sendChat(thi
 var clock=new THREE.Clock(),tt=0,mapT=0;
 function update(dt){
  tt+=dt;var s=SC[cur];
- var vx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+jx;
- var vz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+jz;
+ /* Camera-relative movement: keyboard and joystick follow the camera heading. */
+ var inputX=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+jx;
+ var inputZ=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+jz;
+ var vx=inputX*Math.cos(camYaw)+inputZ*Math.sin(camYaw);
+ var vz=-inputX*Math.sin(camYaw)+inputZ*Math.cos(camYaw);
  var len=Math.hypot(vx,vz);if(len>1){vx/=len;vz/=len}
  if(len<.12||mapOn){vx=vz=0}
  var moving=false,sw=0,L=me.userData.legs,A=me.userData.arms;
