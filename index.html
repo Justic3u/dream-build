@@ -56,11 +56,23 @@ input{width:100%;font:inherit;padding:10px;margin-bottom:8px;border:2px solid va
 .lb{padding-left:22px;margin:8px 0 0}
 .lb li{padding:4px 0}
 .lb span{float:right;color:var(--mute);font-size:13px}
+
+/* 3D Lagos world */
+#world-wrap{position:relative;margin:0 -14px 14px;background:#101a1d;border-bottom:3px solid var(--yellow);overflow:hidden}
+#world{height:390px;width:100%;display:block;touch-action:none;cursor:grab}
+#world:active{cursor:grabbing}
+.world-tag{position:absolute;left:14px;top:12px;background:#101a1ddd;color:#fff;padding:8px 11px;border:1px solid #f6b800;border-radius:7px;font-size:12px;pointer-events:none}
+.world-tag b{display:block;color:#f6b800;font-size:15px}
+.world-help{position:absolute;right:12px;bottom:12px;background:#101a1ddd;color:#fff;padding:7px 10px;border-radius:7px;font-size:11px;pointer-events:none}
+.world-error{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px;font-size:13px}
+@media(max-width:600px){#world{height:310px}.world-help{font-size:10px;max-width:180px}}
+
 </style>
 </head>
 <body>
 <main>
 <header><h1>Dream Build</h1><br><span class="sub">Lagos hustle simulator</span></header>
+<section id="world-wrap"><div id="world"></div><div class="world-tag"><b>DREAM BUILD · 3D LAGOS</b>Explore your neighbourhood</div><div class="world-help">Drag to look around · Scroll to zoom · WASD / arrows to move</div></section>
 <div id="auth"></div>
 <div id="app"></div>
 <div id="board"></div>
@@ -265,5 +277,107 @@ if(sb){
  loadBoard();
 }
 </script>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+(()=>{
+ const host=document.getElementById('world'); if(!host)return;
+ try{
+ const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bc8d3); scene.fog=new THREE.Fog(0x9bc8d3,75,190);
+ const camera=new THREE.PerspectiveCamera(48,host.clientWidth/host.clientHeight,.1,350);
+ camera.position.set(34,34,42);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(host.clientWidth,host.clientHeight);
+ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
+ host.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xe4f5ff,0x67533a,2.1));
+ const sun=new THREE.DirectionalLight(0xffe0a1,3.1);sun.position.set(-35,55,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+ const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+ const asphalt=mat(0x303638),concrete=mat(0xb9b5a8),grass=mat(0x5d7849),white=mat(0xf3e9ce),yellow=mat(0xf6b800),black=mat(0x202326),glass=new THREE.MeshStandardMaterial({color:0x8fc4d2,metalness:.25,roughness:.22}),red=mat(0xb83b2d),blue=mat(0x315d78),green=mat(0x34724c);
+ function block(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+ function cylinder(rad,h,m,x,y,z){const o=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,h,12),m);o.position.set(x,y+h/2,z);o.castShadow=true;scene.add(o);return o}
+ // Ground, avenue, sidewalks and lane markings
+ block(210,.3,210,grass,0,-.3,0);
+ block(210,.16,17,asphalt,0,0,0);
+ block(210,.22,2.4,concrete,0,.02,9.7);block(210,.22,2.4,concrete,0,.02,-9.7);
+ for(let x=-100;x<105;x+=10)block(5,.025,.18,yellow,x,.095,0);
+ for(let x=-95;x<100;x+=12){block(3,.025,.12,white,x,.095,7.6);block(3,.025,.12,white,x,.095,-7.6)}
+ // Side streets
+ block(15,.15,150,asphalt,-37,0,0);block(15,.15,150,asphalt,38,0,0);
+ // Lagos shopfronts and homes
+ const facades=[0xd6a36e,0xe2c58e,0xd7d9ce,0xc67e54,0x9eb6a0,0xd8b7a1];
+ function building(x,z,w,d,h,idx){
+  const wall=mat(facades[idx%facades.length]),trim=mat(0xeee2ca),roof=mat(idx%2?0x8a4030:0x565a58);
+  block(w,h,d,wall,x,0,z);block(w+.35,.35,d+.35,roof,x,h,z);
+  const floors=Math.max(1,Math.floor(h/3.2));
+  for(let f=0;f<floors;f++)for(let q=0;q<Math.max(1,Math.floor(w/2.7));q++){
+   const wx=x-w/2+1.35+q*2.7,wy=1.25+f*3.0;
+   if(wy<h-.3){block(.95,1.15,.09,glass,wx,wy,z-d/2-.06);block(1.12,.12,.13,trim,wx,wy+.58,z-d/2-.12)}
+  }
+  // shop awning and sign
+  if(h<8){block(w*.9,.35,1.1,idx%2?red:yellow,x,2.8,z-d/2-.55);block(w*.7,.7,.12,trim,x,3.45,z-d/2-.12)}
+ }
+ for(let i=0;i<10;i++){
+  const x=-88+i*19;
+  building(x,-23,11,12,7+(i%3)*2,i);
+  building(x,24,12,13,8+(i%4)*2,i+2);
+ }
+ for(let i=0;i<4;i++){building(-55+i*18,-48,13,14,11,i+1);building(-55+i*18,48,14,13,9,i+3)}
+ // Trees and streetlights
+ function tree(x,z){cylinder(.22,2.4,mat(0x765033),x,0,z);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.5,10,8),mat(0x39734b));crown.position.set(x,3.1,z);crown.castShadow=true;scene.add(crown)}
+ for(let x=-95;x<=95;x+=12){tree(x,12);tree(x,-12)}
+ for(let x=-90;x<100;x+=24){cylinder(.09,7,black,x,0,10.6);block(.65,.12,.2,yellow,x,6.8,10.6);cylinder(.09,7,black,x,0,-10.6);block(.65,.12,.2,yellow,x,6.8,-10.6)}
+ // Vehicle builder
+ function vehicle(type,color,x,z,scale=1){
+  const g=new THREE.Group();g.position.set(x,.18,z);g.scale.setScalar(scale);
+  const bodymat=mat(color),wheelmat=mat(0x17191b),winmat=glass;
+  if(type==='keke'){
+   const base=new THREE.Mesh(new THREE.BoxGeometry(2.5,.65,3.2),yellow);base.position.y=.8;g.add(base);
+   const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.25,1.55,1.8),yellow);cabin.position.set(0,1.85,-.25);g.add(cabin);
+   const front=new THREE.Mesh(new THREE.BoxGeometry(1.8,.85,.08),winmat);front.position.set(0,1.9,.68);g.add(front);
+   const roof=new THREE.Mesh(new THREE.BoxGeometry(2.4,.16,2.0),black);roof.position.set(0,2.7,-.25);g.add(roof);
+  }else{
+   const base=new THREE.Mesh(new THREE.BoxGeometry(type==='bus'?3.1:2.35,.85,type==='bus'?6.4:4.2),bodymat);base.position.y=.9;g.add(base);
+   const cab=new THREE.Mesh(new THREE.BoxGeometry(type==='bus'?2.9:2.15,1.2,type==='bus'?2.4:2.0),bodymat);cab.position.set(0,1.85,.55);g.add(cab);
+   const wind=new THREE.Mesh(new THREE.BoxGeometry(type==='bus'?2.45:1.8,.8,.06),winmat);wind.position.set(0,1.95,1.57);g.add(wind);
+   if(type==='bus'){const stripe=new THREE.Mesh(new THREE.BoxGeometry(3.12,.22,6.3),black);stripe.position.y=.8;g.add(stripe)}
+  }
+  const wheelZ=type==='bus'?2.15:1.35;
+  [-1,1].forEach(side=>[-wheelZ,wheelZ].forEach(zz=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.25,14),wheelmat);w.rotation.z=Math.PI/2;w.position.set(side*(type==='bus'?1.55:1.2),.48,zz);g.add(w)}));
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  scene.add(g);return g;
+ }
+ const traffic=[
+  {o:vehicle('bus',0xf4c21b,-18,3,.95),speed:.085},
+  {o:vehicle('keke',0xe2ad18,17,-3,.85),speed:-.11},
+  {o:vehicle('car',0x2c6f9a,42,3,.9),speed:.13},
+  {o:vehicle('car',0xd8d8d2,-53,-3,.85),speed:-.09}
+ ];
+ // Pedestrians on sidewalks
+ function person(x,z,shirt){const g=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,1.15,8),mat(shirt));torso.position.y=1.25;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),mat(0x75452f));head.position.y=2.05;g.add(head);const legmat=mat(0x282d32);[-.18,.18].forEach(dx=>{const leg=new THREE.Mesh(new THREE.CylinderGeometry(.12,.14,.8,7),legmat);leg.position.set(dx,.4,0);g.add(leg)});g.position.set(x,0,z);scene.add(g);return g}
+ const walkers=[person(-12,11,0x2d5980),person(8,-11,0x9b3d30),person(48,11,0x47734b),person(-49,-11,0xd5a53d)];
+ // Player marker and central market kiosk
+ const player=person(0,14,0x263e9a);player.scale.setScalar(1.12);
+ block(4,2.7,3,yellow,5,0,-23);block(4.2,.18,3.2,red,5,2.7,-23);block(2.5,.5,.12,white,5,1.8,-24.55);
+ const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;const ctx=signCanvas.getContext('2d');ctx.fillStyle='#17130e';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f6b800';ctx.font='bold 58px Arial';ctx.textAlign='center';ctx.fillText('LAGOS MARKET',256,83);
+ const tex=new THREE.CanvasTexture(signCanvas);const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.7,.9),new THREE.MeshBasicMaterial({map:tex}));sign.position.set(5,2.0,-24.58);scene.add(sign);
+ // Camera orbit + movement
+ let target=new THREE.Vector3(0,0,0),yaw=.72,pitch=.48,dist=57,drag=false,px=0,py=0;
+ function cameraUpdate(){pitch=Math.max(.2,Math.min(1.05,pitch));dist=Math.max(24,Math.min(95,dist));camera.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*dist,target.y+Math.sin(pitch)*dist,target.z+Math.cos(yaw)*Math.cos(pitch)*dist);camera.lookAt(target)}
+ cameraUpdate();
+ renderer.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+ renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-px)*.006;pitch+=(e.clientY-py)*.004;px=e.clientX;py=e.clientY;cameraUpdate()});
+ renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('pointercancel',()=>drag=false);
+ renderer.domElement.addEventListener('wheel',e=>{dist+=e.deltaY*.045;cameraUpdate()},{passive:true});
+ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();const step=3;if(k==='w'||k==='arrowup')target.z-=step;if(k==='s'||k==='arrowdown')target.z+=step;if(k==='a'||k==='arrowleft')target.x-=step;if(k==='d'||k==='arrowright')target.x+=step;target.x=Math.max(-75,Math.min(75,target.x));target.z=Math.max(-55,Math.min(55,target.z));cameraUpdate()}});
+ const clock=new THREE.Clock();
+ function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();traffic.forEach(v=>{v.o.position.x+=v.speed;if(v.o.position.x>105)v.o.position.x=-105;if(v.o.position.x< -105)v.o.position.x=105});walkers.forEach((w,i)=>{w.position.x+=Math.sin(t*.7+i)*.002});renderer.render(scene,camera)}
+ animate();
+ const resize=()=>{const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};new ResizeObserver(resize).observe(host);
+ }catch(err){host.innerHTML='<div class="world-error">Your browser could not start the 3D world. Try updating your browser or enabling hardware acceleration.</div>';console.error(err)}
+})();
+</script>
+
 </body>
 </html>
