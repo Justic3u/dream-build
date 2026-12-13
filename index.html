@@ -19,6 +19,7 @@ canvas{display:block;width:100%;height:100%}
 .bar i{display:block;height:100%;width:0;background:#F6B800}
 #goal{right:calc(10px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));max-width:190px;font-size:13px}
 #goal b{display:block;color:#F6B800;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#dayclock{right:calc(10px + env(safe-area-inset-right,0px));top:calc(92px + env(safe-area-inset-top,0px));font-size:12px;font-weight:800;letter-spacing:.03em;color:#FFE0A0;display:none}
 #prompt{left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));display:none;text-align:center;white-space:nowrap}
 #prog{left:50%;transform:translateX(-50%);top:58%;width:180px;display:none;text-align:center}
 #toast{left:50%;transform:translateX(-50%);top:calc(86px + env(safe-area-inset-top,0px));display:none;max-width:80vw;text-align:center}
@@ -44,6 +45,7 @@ canvas{display:block;width:100%;height:100%}
 <body>
 <div id="top" class="g"><div id="money">₦0</div><div id="lvl" style="font-size:13px">Chef level 1</div><div class="bar"><i id="xp"></i></div></div>
 <div id="goal" class="g"><b>Goal</b><span id="goalt"></span></div>
+<div id="dayclock" class="g">08:00 AM · Morning</div>
 <div id="prompt" class="g"></div>
 <div id="prog" class="g"><span id="progt"></span><div class="bar"><i id="progb"></i></div></div>
 <div id="toast" class="g"></div>
@@ -72,9 +74,32 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.insertBefore(renderer.domElement,document.body.firstChild);
 var scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,600);
 var camYaw=0,camPitch=.52,camDistance=10,camTarget=new THREE.Vector3(0,1.1,0),camDrag=null;
-scene.add(new THREE.HemisphereLight(0xfff3dc,0x56483a,.65));
+var hemiLight=new THREE.HemisphereLight(0xfff3dc,0x56483a,.65);scene.add(hemiLight);
 var sun=new THREE.DirectionalLight(0xfff0d8,.95);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;
 var sc=sun.shadow.camera;sc.left=-14;sc.right=14;sc.top=12;sc.bottom=-12;sc.far=60;scene.add(sun);scene.add(sun.target);
+var DAY_LENGTH_SECONDS=720,DAY_START_HOUR=8,gameHour=8,daylight=1,nightLevel=0,clockUiTimer=0;
+var skyScratch=new THREE.Color(),sunScratch=new THREE.Color(),groundScratch=new THREE.Color(),paletteScratch=new THREE.Color();
+var SKY_STOPS=[[0,0x111a34],[5,0x263b60],[6.5,0xdf936e],[8,0x9bd3f5],[16.5,0x9bd3f5],[18,0xec936b],[19.5,0x334a70],[21,0x17243e],[24,0x111a34]];
+var SUN_STOPS=[[0,0x8999b5],[5,0xd79b82],[7,0xffe0ae],[10,0xfff4db],[16,0xfff4db],[18,0xffaa77],[20,0xa0a9c3],[24,0x8999b5]];
+function smoothRange(v,a,b){var t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
+function sampleTimeColor(stops,h,target){var k=0;while(k<stops.length-2&&h>stops[k+1][0])k++;var a=stops[k],b=stops[k+1],f=clamp((h-a[0])/(b[0]-a[0]),0,1);target.setHex(a[1]);paletteScratch.setHex(b[1]);target.lerp(paletteScratch,f);return target}
+function updateDayNight(px,pz,dt){
+ gameHour=(DAY_START_HOUR+tt*24/DAY_LENGTH_SECONDS)%24;
+ var rise=smoothRange(gameHour,5.4,7.5),set=1-smoothRange(gameHour,17.1,19.2);daylight=rise*set;nightLevel=1-daylight;
+ if(cur==="street"){
+  sampleTimeColor(SKY_STOPS,gameHour,skyScratch);scene.background.copy(skyScratch);if(scene.fog)scene.fog.color.copy(skyScratch);
+  sampleTimeColor(SUN_STOPS,gameHour,sunScratch);sun.color.copy(sunScratch);
+  hemiLight.color.setHex(0x17243d).lerp(groundScratch.setHex(0xfff0d6),daylight);
+  hemiLight.groundColor.setHex(0x111927).lerp(groundScratch.setHex(0x665b4c),daylight);
+  hemiLight.intensity=.12+daylight*.62;sun.intensity=.025+daylight*.97;
+  clockUiTimer-=dt;if(clockUiTimer<=0){var hh=Math.floor(gameHour),mm=Math.floor((gameHour-hh)*60),shown=hh%12||12,period=hh>=12?"PM":"AM";var label=nightLevel>.82?"Night":gameHour<7.5?"Sunrise":gameHour>=17.3?"Sunset":gameHour<12?"Morning":gameHour<16?"Afternoon":"Evening";$("dayclock").textContent=("0"+shown).slice(-2)+":"+("0"+mm).slice(-2)+" "+period+" · "+label;$("dayclock").style.display="block";clockUiTimer=.25}
+ }else{
+  hemiLight.color.setHex(0xfff3dc);hemiLight.groundColor.setHex(0x56483a);hemiLight.intensity=.65;sun.color.setHex(0xfff0d8);sun.intensity=.95;$("dayclock").style.display="none";
+ }
+ var lampsOn=cur==="street"&&nightLevel>.22;
+ for(var i=0;i<streetLampBulbs.length;i++){var bulb=streetLampBulbs[i];bulb.visible=lampsOn;if(bulb.material)bulb.material.color.setHex(0xffd58a)}
+ for(var j=0;j<vehicleGroups.length;j++){var heads=vehicleGroups[j].userData.headlights||[];for(var h=0;h<heads.length;h++)heads[h].visible=lampsOn}
+}
 
 /* ---------- helpers ---------- */
 var CUR=scene,CS=null,SC={},cur="kitchen";
@@ -145,7 +170,7 @@ function mkCar(col){
  pane(1.55,.43,.055,0,1.43,.84);pane(1.55,.43,.055,0,1.43,-1.39);
  pane(.055,.42,.72,.91,1.42,-.28);pane(.055,.42,.72,-.91,1.42,-.28);
  box(1.82,.12,.12,0x30343A,0,.52,2.12);box(1.82,.12,.12,0x30343A,0,.52,-2.12);
- glow(.34,.16,.07,0xFFF2B0,.68,.83,2.14);glow(.34,.16,.07,0xFFF2B0,-.68,.83,2.14);
+ var headL=glow(.34,.16,.07,0xFFF2B0,.68,.83,2.14),headR=glow(.34,.16,.07,0xFFF2B0,-.68,.83,2.14);headL.visible=headR.visible=false;g.userData.headlights=[headL,headR];
  glow(.32,.16,.07,0xD62F2F,.68,.82,-2.14);glow(.32,.16,.07,0xD62F2F,-.68,.82,-2.14);
  [-1,1].forEach(function(x){var mirror=box(.22,.13,.3,col,x*1.03,1.35,.55);mirror.rotation.y=x*.18});
  [-1.1,1.1].forEach(function(x){[-1.32,1.32].forEach(function(z){wheel(x,.4,z);var hub=cyl(.2,.2,.315,0xAEB6BE,x,.4,z);hub.rotation.z=Math.PI/2;var cap=cyl(.075,.075,.325,0x555D66,x,.4,z);cap.rotation.z=Math.PI/2})});
@@ -263,7 +288,8 @@ flat(26,18,0xD8C69A,112,.035,-15);sign("LEKKI BEACH",112,4.5,-24,7);
 [[-120,-15],[-104,-15],[104,-15],[120,-15]].forEach(function(a){cyl(.25,.32,2.8,0x8B5A2B,a[0],1.4,a[1]);ball(1.5,0x2F8B50,a[0],3.2,a[1],null,1.2,.45,1.2);colC(a[0],a[1],.45)});
 flat(22,16,0x5FA24D,65,.035,20);sign("FREEDOM PARK",65,3.2,12,6);
 [[58,16],[72,16],[58,24],[72,24]].forEach(function(a){cyl(.2,.25,1.5,0x6B4423,a[0],.75,a[1]);ball(.95,0x2F7D3A,a[0],2.1,a[1]);colC(a[0],a[1],.5)});
-for(var lx=-120;lx<=120;lx+=20){[-28,28].forEach(function(z){cyl(.1,.12,5,0x55565B,lx,2.5,z);box(.9,.12,.12,0x55565B,lx+.35,4.9,z);glow(.55,.12,.12,0xFFF1A8,lx+.65,4.85,z);colC(lx,z,.24)})}
+var streetLampBulbs=[];
+for(var lx=-120;lx<=120;lx+=20){[-28,28].forEach(function(z){cyl(.1,.12,5,0x55565B,lx,2.5,z);box(.9,.12,.12,0x55565B,lx+.35,4.9,z);var lampBulb=glow(.55,.12,.12,0xFFF1A8,lx+.65,4.85,z);lampBulb.visible=false;streetLampBulbs.push(lampBulb);colC(lx,z,.24)})}
 for(var tx=-118;tx<=118;tx+=16){[-40,40].forEach(function(z){cyl(.18,.22,1.4,0x6B4423,tx,.7,z);ball(.9,0x2F7D3A,tx,2.1,z);colC(tx,z,.5)})}
 /* Refinery skyline */
 [[-34,-30],[-26,-32],[-18,-30]].forEach(function(a){cyl(4,4,7,0xD9D9D9,a[0],3.5,a[1]);cyl(.6,.8,12,0x888888,a[0]+5,6,a[1]-2);colC(a[0],a[1],4.2);colC(a[0]+5,a[1]-2,.7)});sign("Lagos Refinery",-26,9,-27,6);
@@ -744,6 +770,7 @@ function update(dt){
  else if(near&&!busy)p=near.msg();
  if(p!==lastP){lastP=p;var e=$("prompt");e.textContent=p;e.style.display=p?"block":"none"}
  var px=me.position.x,pz=me.position.z;
+ updateDayNight(px,pz,dt);
  me.visible=!car.in;
  if(insideHome){
   /* Fixed wide cutaway camera. Disable cast shadows indoors to prevent wall shadows forming dark wedges outside the room. */
@@ -756,7 +783,7 @@ function update(dt){
   cam.position.lerp(indoorCam,Math.min(1,dt*8));cam.lookAt(camTarget);
  }else{
   sun.castShadow=true;
-  sun.position.set(px-5,12,pz+6);sun.target.position.set(px,0,pz);
+  sun.position.set(px-5,3+15*daylight,pz+6);sun.target.position.set(px,0,pz);
   camTarget.set(px,1.1,pz);
   var followDist=camDistance*(car.in?1.35:1),cp=Math.cos(camPitch);
   var desiredCam=new THREE.Vector3(camTarget.x+Math.sin(camYaw)*cp*followDist,camTarget.y+Math.sin(camPitch)*followDist,camTarget.z+Math.cos(camYaw)*cp*followDist);
@@ -783,6 +810,7 @@ function replaceCarWithAsset(target,source){
  model.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  while(target.children.length)target.remove(target.children[0]);
  target.add(model);
+ var headlights=[];[-.68,.68].forEach(function(x){var lamp=new THREE.Mesh(new THREE.BoxGeometry(.36,.15,.055),new THREE.MeshBasicMaterial({color:0xfff1b0}));lamp.position.set(x,.98,1.9);lamp.visible=false;target.add(lamp);headlights.push(lamp)});target.userData.headlights=headlights;
 }
 function replaceHouseWithAsset(entry,source){
  var model=normalizeAsset(source.clone(true),6.2);
