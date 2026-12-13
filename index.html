@@ -6,6 +6,7 @@
 <meta name="claude:search" content="Dream Build Kitchen is a 3D Nigerian cooking game that runs in the browser on phones and computers. Cook in your home, drive a car around a Lagos neighbourhood, shop at the market and serve dishes at Mama Put Kitchen to earn cash and XP. Meet other players in the neighbourhood and chat with them. Similar to cooking life-sim games.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0f1030;color:#fff;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -131,6 +132,7 @@ var OUT=[0xF4F4F4,0xD1495B,0x2E6F95,0x2F7D3A,0xF2B84B];
 function outfit(){me.userData.cl.forEach(function(m){m.color.setHex(OUT[S.outfit%OUT.length])})}
 
 /* ---------- vehicles ---------- */
+var carGroups=[];
 function wheel(x,y,z,p){var c=cyl(.4,.4,.3,0x111111,x,y,z,p);c.rotation.z=Math.PI/2}
 function mkCar(col){
  var g=new THREE.Group(),b=CUR;CUR=g;
@@ -145,7 +147,7 @@ function mkCar(col){
  glow(.32,.16,.07,0xD62F2F,.68,.82,-2.14);glow(.32,.16,.07,0xD62F2F,-.68,.82,-2.14);
  [-1,1].forEach(function(x){var mirror=box(.22,.13,.3,col,x*1.03,1.35,.55);mirror.rotation.y=x*.18});
  [-1.1,1.1].forEach(function(x){[-1.32,1.32].forEach(function(z){wheel(x,.4,z);var hub=cyl(.2,.2,.315,0xAEB6BE,x,.4,z);hub.rotation.z=Math.PI/2;var cap=cyl(.075,.075,.325,0x555D66,x,.4,z);cap.rotation.z=Math.PI/2})});
- CUR=b;b.add(g);return g;
+ CUR=b;b.add(g);carGroups.push(g);return g;
 }
 function mkKeke(){
  var g=new THREE.Group(),b=CUR;CUR=g;
@@ -210,7 +212,9 @@ for(var i=-40;i<=40;i++)box(1.6,.02,.18,0xFFFFFF,i*4,.03,7);
 [-85,-45,0,45,85].forEach(function(x){flat(6,180,0x3B3B42,x,.016,0,TROAD);for(var z=-82;z<=82;z+=8)box(.16,.025,3,0xE8E8E8,x,.04,z)});
 [-34,34].forEach(function(z){flat(320,1.2,0xB8B3A6,0,.025,z-3.7);flat(320,1.2,0xB8B3A6,0,.025,z+3.7)});
 [-85,-45,0,45,85].forEach(function(x){flat(1.2,180,0xB8B3A6,x-3.7,.026,0);flat(1.2,180,0xB8B3A6,x+3.7,.026,0)});
+var houseInstances=[];
 function house(x,z,w,d,h,wc,rc,name){
+ var parent=CUR,houseRoot=new THREE.Group();CUR=houseRoot;
  box(w,h,d,wc,x,h/2,z);
  box(w+.22,.16,d+.22,0xE8E1D4,x,h-.04,z);
  var roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,.95,4),mat(rc,.86));roof.rotation.y=Math.PI/4;roof.scale.set(w/Math.max(w,d),1,d/Math.max(w,d));roof.position.set(x,h+.48,z);CUR.add(roof);
@@ -219,6 +223,7 @@ function house(x,z,w,d,h,wc,rc,name){
  [-1,1].forEach(function(side){var wx=x+side*w*.27;box(1.25,1.08,.12,0xF1E9D8,wx,h*.62,z+d/2+.08);glow(1.02,.86,.045,0x8EC7DF,wx,h*.62,z+d/2+.15);box(.08,1.02,.04,0xF1E9D8,wx,h*.62,z+d/2+.19);box(1.18,.07,.04,0xF1E9D8,wx,h*.62,z+d/2+.19)});
  box(w*.72,.12,.3,0xD9D1C2,x,.18,z+d/2+.16);
  if(name)sign(name,x,h+1.15,z+d/2+.3,Math.min(w,4.8));
+ CUR=parent;parent.add(houseRoot);houseInstances.push({root:houseRoot,parent:parent,x:x,z:z,w:w,d:d,h:h});return houseRoot;
 }
 house(-34,-8,6,4,3.6,0xE9A87C,0xA0443A,"Home sweet home");
 house(-8,-8,7,4,3.6,0x7FB7D9,0x2D5F7A,"Mama Nkechi’s Shop");
@@ -319,6 +324,7 @@ sign("Eko Market",0,3.5,-4.95,5);
 [[-4,0xE0752B],[4,0xB5473A]].forEach(function(a){box(4,1,1.4,0x8A5A3C,a[0],.5,-3.4);box(4.4,.12,1.8,a[1],a[0],3,-3.4);cyl(.08,.08,2.8,0x555555,a[0]-2,1.6,-2.8);cyl(.08,.08,2.8,0x555555,a[0]+2,1.6,-2.8);
  [-1.3,0,1.3].forEach(function(o,i){ball(.38,[0xE53935,0xFF9800,0x43A047][i],a[0]+o,1.35,-3.4)});colB(a[0],-3.4,4,1.4)});
 door(-9,3,-1);var trader=person(0x2E6F95,0x5a3a26,0x15110e,false);trader.position.set(0,0,-4);
+var staticHumanTargets=[trader];
 
 /* ---------- Stations ---------- */
 var step=0,tipI=0,act=null,near=null,lastP="",busy=false,at="none",cookT=0,COOK=5;
@@ -671,6 +677,40 @@ function update(dt){
  cam.position.lerp(desiredCam,Math.min(1,dt*7));cam.lookAt(camTarget);
  updatePins();netStep(dt,moving);updOthers(dt);
 }
+/* ---------- Realistic CC0 GLB asset upgrade ---------- */
+function normalizeAsset(root,targetLength){
+ var b=new THREE.Box3().setFromObject(root),size=b.getSize(new THREE.Vector3());
+ var longest=Math.max(size.x,size.y,size.z)||1;root.scale.setScalar(targetLength/longest);
+ b.setFromObject(root);var center=b.getCenter(new THREE.Vector3());
+ root.position.x-=center.x;root.position.z-=center.z;root.position.y-=b.min.y;
+ root.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.needsUpdate=true}}});
+ return root;
+}
+function replaceCarWithAsset(target,source){
+ var model=normalizeAsset(source.clone(true),4.15);
+ while(target.children.length)target.remove(target.children[0]);
+ target.add(model);
+}
+function replaceHouseWithAsset(entry,source){
+ var model=normalizeAsset(source.clone(true),6.2);
+ model.position.x+=entry.x;model.position.z+=entry.z;
+ entry.root.visible=false;entry.parent.add(model);
+}
+function replaceStaticPersonWithAsset(target,source){
+ var model=normalizeAsset(source.clone(true),2.15);
+ while(target.children.length)target.remove(target.children[0]);
+ target.add(model);
+}
+var assetLoader=new THREE.GLTFLoader();
+assetLoader.load("https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947",function(g){carGroups.forEach(function(c){replaceCarWithAsset(c,g.scene)})},undefined,function(e){console.warn("Realistic car model unavailable; keeping detailed fallback cars.",e)});
+assetLoader.load("https://cdn.mint.gg/owned-artifacts/e01d7a71c3c62bb2fc18bff17a46f7d195cec2bf17cc15c91a57b6727862d0e8",function(g){
+ var home=houseInstances.find(function(h){return h.x===-34&&h.z===-8})||houseInstances[0];
+ if(home)replaceHouseWithAsset(home,g.scene);
+},undefined,function(e){console.warn("Realistic house model unavailable; keeping detailed fallback buildings.",e)});
+assetLoader.load("https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4ee29fdd227531e837ae01ad8a8e3ba9b9f8fb3c6b",function(g){
+ staticHumanTargets.forEach(function(p){replaceStaticPersonWithAsset(p,g.scene)});
+},undefined,function(e){console.warn("Realistic character model unavailable; keeping detailed fallback characters.",e)});
+
 function loop(){requestAnimationFrame(loop);update(Math.min(clock.getDelta(),.05));renderer.render(scene,mapOn?omap:cam)}
 scene.background=new THREE.Color(SC.kitchen.bg);cam.position.set(0,7.5,11.5);hud();tagFor(me,myName);join(cur);logLine("","Tip: /name YourName changes your name. Tap a player’s name in chat to mute them, or type /report Name. Go outside to meet people.",true);loop();
 })();
