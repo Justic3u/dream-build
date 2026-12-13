@@ -251,6 +251,33 @@ var k1=mkKeke();parked(k1,-18,5.2,Math.PI/2,1.6,2.4);var k2=mkKeke();parked(k2,1
 var c1=mkCar(0x3A6EA5);parked(c1,-24,8.6,Math.PI/2,2.2,4.2);var c2=mkCar(0xEAEAEA);parked(c2,20,5.4,Math.PI/2,2.2,4.2);
 var WK=[[0x2E6F95,0x7a5036,0x1a1410,-30,2.4,1.6],[0xB5473A,0x4a2e1e,0x241a14,10,3.2,-1.3],[0x2F7D3A,0x8a5a3c,0x1a1410,30,2.8,1.1]].map(function(a){var w=person(a[0],a[1],a[2],false);w.position.set(a[3],0,a[4]);return{p:w,dir:a[5]>0?1:-1,v:Math.abs(a[5])}});
 
+/* ---------- Living Lagos traffic ---------- */
+/* Ambient cars cruise along the existing road grid in separate lanes. */
+var traffic=[];
+function addTraffic(color,axis,lane,dir,start,speed){
+ var g=mkCar(color),o={g:g,axis:axis,lane:lane,dir:dir,pos:start,speed:speed};
+ g.scale.setScalar(.82);
+ if(axis==="x"){g.position.set(start,0,lane);g.rotation.y=dir>0?Math.PI/2:-Math.PI/2}
+ else{g.position.set(lane,0,start);g.rotation.y=dir>0?0:Math.PI}
+ traffic.push(o);return o;
+}
+[
+ [0xD1495B,"x",5.5,1,-118,8.5],[0xE8E8E8,"x",8.5,-1,116,7.2],
+ [0x2E6F95,"x",-32.5,1,-110,9],[0xF2B84B,"x",-35.5,-1,112,6.8],
+ [0x3F7A3A,"x",32.5,-1,115,7.8],[0xB5473A,"x",35.5,1,-116,8.2],
+ [0xE0E0E0,"z",-1.5,1,-78,7.4],[0x2E6F95,"z",1.5,-1,78,8.1],
+ [0xF2B84B,"z",-86.5,1,-78,6.5],[0xD1495B,"z",-83.5,-1,78,7.6],
+ [0x3A6EA5,"z",43.5,1,-78,8.4],[0xE8E8E8,"z",46.5,-1,78,7.1]
+].forEach(function(a){addTraffic(a[0],a[1],a[2],a[3],a[4],a[5])});
+/* A visible three-light signal at the central junction. */
+var signal=new THREE.Group();CUR.add(signal);
+box(.16,4,.16,0x444444,0,2,0,signal);
+var sigRed=ball(.22,0x661111,0,3.35,0,signal);
+var sigAmber=ball(.22,0x665511,0,2.75,0,signal);
+var sigGreen=ball(.22,0x116622,0,2.15,0,signal);
+signal.position.set(3.8,0,3.7);
+
+
 /* ---------- Mama Put Kitchen ---------- */
 room("mama","Mama Put Kitchen",14,10,0xF2B84B,0xB98B5E);
 sign("Mama Put Kitchen",0,3.5,-4.95,5);box(8,1,1.2,0x8A4B2A,0,.5,-4.3);box(8.2,.1,1.4,0xDCDCD6,0,1.05,-4.3);
@@ -559,6 +586,17 @@ function update(dt){
  if(at==="stove"&&cookT<COOK){cookT+=dt;if(cookT>=COOK){cookT=COOK;toast("The stew is ready. Take the plate off the burner.");hud()}}
  flame.visible=at==="stove";flame.scale.setScalar(1+Math.sin(tt*20)*.1);
  steam.forEach(function(m,i){var ph=(tt*.6+i*.33)%1;m.visible=at==="stove"&&cookT<COOK;m.position.y=1.5+ph*.8;m.material.opacity=.6-ph*.5});
+ if(cur==="street"){
+  traffic.forEach(function(o){
+   o.pos+=o.dir*o.speed*dt;
+   if(o.pos>126)o.pos=-126;if(o.pos<-126)o.pos=126;
+   if(o.axis==="x")o.g.position.set(o.pos,0,o.lane);else o.g.position.set(o.lane,0,o.pos);
+  });
+  var phase=tt%12;
+  sigRed.material.color.setHex(phase<6?0xFF2020:0x661111);
+  sigAmber.material.color.setHex(phase>=5.5&&phase<6.5?0xFFB000:0x665511);
+  sigGreen.material.color.setHex(phase>=6?0x20DD55:0x116622);
+ }
  if(cur==="street")WK.forEach(function(w){
   w.p.position.x+=w.dir*w.v*dt;if(w.p.position.x>120)w.dir=-1;if(w.p.position.x<-120)w.dir=1;
   w.p.rotation.y=w.dir*Math.PI/2;var q=Math.sin(tt*9)*.6;w.p.userData.legs[0].rotation.x=q;w.p.userData.legs[1].rotation.x=-q;
