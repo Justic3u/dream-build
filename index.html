@@ -463,10 +463,10 @@ addEventListener("resize",function(){renderer.setSize(innerWidth,innerHeight);ca
 /* Orbit camera: drag on the world to look around; mouse wheel zooms. */
 renderer.domElement.style.cursor="grab";
 renderer.domElement.addEventListener("pointerdown",function(e){if(mapOn||(HOME&&HOME[cur])||(e.pointerType==="mouse"&&e.button!==0))return;camDrag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);renderer.domElement.style.cursor="grabbing"});
-renderer.domElement.addEventListener("pointermove",function(e){if(!camDrag||camDrag.id!==e.pointerId)return;var dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;camYaw-=dx*.006;camPitch=clamp(camPitch+dy*.005,-.05,1.15)});
+renderer.domElement.addEventListener("pointermove",function(e){if(!camDrag||camDrag.id!==e.pointerId)return;var dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;camYaw-=dx*.0022;camPitch=clamp(camPitch+dy*.002,-.05,1.15)});
 function endCamDrag(e){if(camDrag&&camDrag.id===e.pointerId){camDrag=null;renderer.domElement.style.cursor="grab"}}
 renderer.domElement.addEventListener("pointerup",endCamDrag);renderer.domElement.addEventListener("pointercancel",endCamDrag);
-renderer.domElement.addEventListener("wheel",function(e){e.preventDefault();if(!(HOME&&HOME[cur]))camDistance=clamp(camDistance+e.deltaY*.012,5,28)},{passive:false});
+renderer.domElement.addEventListener("wheel",function(e){e.preventDefault();if(!(HOME&&HOME[cur]))camDistance=clamp(camDistance+e.deltaY*.006,5,28)},{passive:false});
 
 /* ---------- multiplayer and chat (Supabase Realtime) ---------- */
 var SB_URL="https://dihudoebuvpjnkcykczr.supabase.co",SB_KEY="sb_publishable_MnkuE86rdVVSMGttZz3eWQ_7JJb51-D";
@@ -681,13 +681,15 @@ function update(dt){
  var px=me.position.x,pz=me.position.z;
  me.visible=!car.in;
  if(insideHome){
-  /* Fixed wide cutaway camera: room and indoor lighting stay anchored while the player moves. */
+  /* Fixed wide cutaway camera. Disable cast shadows indoors to prevent wall shadows forming dark wedges outside the room. */
+  sun.castShadow=false;
   sun.position.set(-5,12,6);sun.target.position.set(0,0,0);
   camTarget.set(0,1.1,0);
   var roomDist=cur==="kitchen"?10.2:cur==="living"?9.4:7.8,roomPitch=.52,roomCP=Math.cos(roomPitch);
   var indoorCam=new THREE.Vector3(0,camTarget.y+Math.sin(roomPitch)*roomDist,Math.cos(roomPitch)*roomDist);
   cam.position.lerp(indoorCam,Math.min(1,dt*8));cam.lookAt(camTarget);
  }else{
+  sun.castShadow=true;
   sun.position.set(px-5,12,pz+6);sun.target.position.set(px,0,pz);
   camTarget.set(px,1.1,pz);
   var followDist=camDistance*(car.in?1.35:1),cp=Math.cos(camPitch);
