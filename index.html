@@ -255,7 +255,7 @@ var WK=[[0x2E6F95,0x7a5036,0x1a1410,-30,2.4,1.6],[0xB5473A,0x4a2e1e,0x241a14,10,
 /* Ambient cars cruise along the existing road grid in separate lanes. */
 var traffic=[];
 function addTraffic(color,axis,lane,dir,start,speed){
- var g=mkCar(color),o={g:g,axis:axis,lane:lane,dir:dir,pos:start,speed:speed};
+ var g=mkCar(color),o={g:g,axis:axis,lane:lane,dir:dir,pos:start,speed:speed,currentSpeed:speed};
  g.scale.setScalar(.82);
  if(axis==="x"){g.position.set(start,0,lane);g.rotation.y=dir>0?Math.PI/2:-Math.PI/2}
  else{g.position.set(lane,0,start);g.rotation.y=dir>0?0:Math.PI}
@@ -587,15 +587,18 @@ function update(dt){
  flame.visible=at==="stove";flame.scale.setScalar(1+Math.sin(tt*20)*.1);
  steam.forEach(function(m,i){var ph=(tt*.6+i*.33)%1;m.visible=at==="stove"&&cookT<COOK;m.position.y=1.5+ph*.8;m.material.opacity=.6-ph*.5});
  if(cur==="street"){
+  var phase=tt%12,horizontalGreen=phase<5.2,verticalGreen=phase>=6&&phase<11.2;
   traffic.forEach(function(o){
-   o.pos+=o.dir*o.speed*dt;
+   var target=o.speed,atMain=o.axis==="x"?Math.abs(o.lane-7)<2:Math.abs(o.lane)<2;
+   if(atMain){var green=o.axis==="x"?horizontalGreen:verticalGreen,stopAt=o.dir>0?-7:7,dist=(stopAt-o.pos)*o.dir;if(!green&&dist>-1&&dist<9)target=0;else if(dist>=9&&dist<15)target=o.speed*.45;}
+   traffic.forEach(function(other){if(other===o||other.axis!==o.axis||Math.abs(other.lane-o.lane)>.2||other.dir!==o.dir)return;var gap=(other.pos-o.pos)*o.dir;if(gap>0&&gap<7)target=Math.min(target,Math.max(0,other.currentSpeed*(gap-2)/5));});
+   o.currentSpeed+=(target-o.currentSpeed)*Math.min(1,dt*3.5);o.pos+=o.dir*o.currentSpeed*dt;
    if(o.pos>126)o.pos=-126;if(o.pos<-126)o.pos=126;
    if(o.axis==="x")o.g.position.set(o.pos,0,o.lane);else o.g.position.set(o.lane,0,o.pos);
   });
-  var phase=tt%12;
   sigRed.material.color.setHex(phase<6?0xFF2020:0x661111);
-  sigAmber.material.color.setHex(phase>=5.5&&phase<6.5?0xFFB000:0x665511);
-  sigGreen.material.color.setHex(phase>=6?0x20DD55:0x116622);
+  sigAmber.material.color.setHex((phase>=5.2&&phase<6)||(phase>=11.2)?0xFFB000:0x665511);
+  sigGreen.material.color.setHex((horizontalGreen||verticalGreen)?0x20DD55:0x116622);
  }
  if(cur==="street")WK.forEach(function(w){
   w.p.position.x+=w.dir*w.v*dt;if(w.p.position.x>120)w.dir=-1;if(w.p.position.x<-120)w.dir=1;
