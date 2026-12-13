@@ -404,7 +404,7 @@ function go(n,x,z,msg){
  setTimeout(function(){
   SC[cur].g.visible=false;cur=n;var s=SC[n];s.g.visible=true;
   scene.background=new THREE.Color(s.bg);scene.fog=s.fog?new THREE.Fog(s.bg,120,340):null;
-  me.position.set(x,0,z);me.visible=true;if(me.parent!==scene)scene.add(me);camTarget.set(x,1.1,z);if(HOME&&HOME[n]){camYaw=0;camPitch=.52;camDistance=n==="kitchen"?10.2:n==="living"?9.4:7.8;camDrag=null}else if(n==="street"){camYaw=me.rotation.y+Math.PI;camPitch=.52;camDistance=10;camDrag=null}act=null;$("prog").style.display="none";
+  me.position.set(x,0,z);me.visible=true;if(me.parent!==scene)scene.add(me);camTarget.set(x,1.1,z);if(HOME&&HOME[n]){me.rotation.y=0;camYaw=0;camPitch=.52;camDistance=n==="kitchen"?10.2:n==="living"?9.4:7.8;camDrag=null}else if(n==="street"){camYaw=me.rotation.y+Math.PI;camPitch=.52;camDistance=10;camDrag=null}act=null;$("prog").style.display="none";
   join(n);$("fade").style.opacity=0;busy=false;toast(msg||s.title);
  },220);
 }
@@ -463,7 +463,7 @@ addEventListener("resize",function(){renderer.setSize(innerWidth,innerHeight);ca
 /* Orbit camera: drag on the world to look around; mouse wheel zooms. */
 renderer.domElement.style.cursor="grab";
 renderer.domElement.addEventListener("pointerdown",function(e){if(mapOn||(e.pointerType==="mouse"&&e.button!==0))return;camDrag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);renderer.domElement.style.cursor="grabbing"});
-renderer.domElement.addEventListener("pointermove",function(e){if(!camDrag||camDrag.id!==e.pointerId)return;var dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;var indoorControl=!!(HOME&&HOME[cur]);camYaw-=dx*(indoorControl?0.0012:0.00045);camPitch=clamp(camPitch+dy*(indoorControl?0.001:0.0004),-.05,1.15)});
+renderer.domElement.addEventListener("pointermove",function(e){if(!camDrag||camDrag.id!==e.pointerId)return;var dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;var indoorControl=!!(HOME&&HOME[cur]);camYaw-=dx*(indoorControl?0.00045:0.00007);camPitch=clamp(camPitch+dy*(indoorControl?0.00035:0.00006),-.05,1.15)});
 function endCamDrag(e){if(camDrag&&camDrag.id===e.pointerId){camDrag=null;renderer.domElement.style.cursor="grab"}}
 renderer.domElement.addEventListener("pointerup",endCamDrag);renderer.domElement.addEventListener("pointercancel",endCamDrag);
 renderer.domElement.addEventListener("wheel",function(e){e.preventDefault();if(!(HOME&&HOME[cur]))camDistance=clamp(camDistance+e.deltaY*.006,5,28)},{passive:false});
@@ -608,7 +608,7 @@ function update(dt){
   moving=!!(vx||vz);var B=s.b;
   me.position.x=clamp(me.position.x+vx*4.6*dt,B.x0,B.x1);me.position.z=clamp(me.position.z+vz*4.6*dt,B.z0,B.z1);
   push(me.position,.45,s.col);
-  if(moving){var a=Math.atan2(vx,vz),d=a-me.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));me.rotation.y+=d*Math.min(1,dt*12);if(!insideHome){/* Outdoor camera follows the direction of travel. */var followYaw=Math.atan2(-vx,-vz),camDiff=followYaw-camYaw;camDiff=Math.atan2(Math.sin(camDiff),Math.cos(camDiff));camYaw+=camDiff*Math.min(1,dt*5)}}
+  if(moving){var a=Math.atan2(vx,vz),d=a-me.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));me.rotation.y+=d*Math.min(1,dt*12);if(!insideHome){/* Outdoor camera follows the direction of travel. */var followYaw=Math.atan2(-vx,-vz),camDiff=followYaw-camYaw;camDiff=Math.atan2(Math.sin(camDiff),Math.cos(camDiff));camYaw+=camDiff*Math.min(1,dt*2.2)}}
   sw=moving?Math.sin(tt*11):0;L[0].rotation.x=sw*.7;L[1].rotation.x=-sw*.7;me.position.y=moving?Math.abs(sw)*.06:0;
   if(act){
    var st=act.st;
@@ -711,6 +711,11 @@ function normalizeAsset(root,targetLength){
 }
 function replaceCarWithAsset(target,source){
  var model=normalizeAsset(source.clone(true),4.15);
+ var carBounds=new THREE.Box3().setFromObject(model),carSize=carBounds.getSize(new THREE.Vector3());
+ var desiredCarHeight=2.5,verticalBoost=desiredCarHeight/(carSize.y||1);
+ model.scale.y*=verticalBoost;
+ carBounds.setFromObject(model);model.position.y-=carBounds.min.y;
+ model.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  while(target.children.length)target.remove(target.children[0]);
  target.add(model);
 }
