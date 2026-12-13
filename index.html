@@ -404,7 +404,7 @@ function go(n,x,z,msg){
  setTimeout(function(){
   SC[cur].g.visible=false;cur=n;var s=SC[n];s.g.visible=true;
   scene.background=new THREE.Color(s.bg);scene.fog=s.fog?new THREE.Fog(s.bg,120,340):null;
-  me.position.set(x,0,z);me.visible=true;if(me.parent!==scene)scene.add(me);camTarget.set(x,1.1,z);if(HOME&&HOME[n]){me.rotation.y=0;camYaw=0;camPitch=.52;camDistance=n==="kitchen"?10.2:n==="living"?9.4:7.8;camDrag=null}else if(n==="street"){camYaw=me.rotation.y+Math.PI;camPitch=.52;camDistance=10;camDrag=null}act=null;$("prog").style.display="none";
+  me.position.set(x,0,z);me.visible=true;if(me.parent!==s.g)s.g.add(me);camTarget.set(x,1.1,z);if(HOME&&HOME[n]){me.rotation.y=0;camYaw=0;camPitch=.52;camDistance=n==="kitchen"?10.2:n==="living"?9.4:7.8;camDrag=null}else if(n==="street"){camYaw=me.rotation.y+Math.PI;camPitch=.52;camDistance=10;camDrag=null}act=null;$("prog").style.display="none";
   join(n);$("fade").style.opacity=0;busy=false;toast(msg||s.title);
  },220);
 }
