@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0f1030;color:#fff;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -108,7 +109,8 @@ function door(x,z,side){box(.2,3.2,1.6,0x5B3A1F,x,1.6,z);box(.08,.08,.12,0xF6B80
 function stn(sc,x,z,r,o){o.x=x;o.z=z;o.r=r;o.sc=sc;o.t=o.t||0;SC[sc].st.push(o);return o}
 function yes(){return true}
 
-/* ---------- people (rounded, stylised) ---------- */
+/* ---------- people ---------- */
+var humanTargets=[],humanSources=[],humanAssetsReady=false;
 function person(shirt,skin,hair,hat,pants){
  var p=new THREE.Group(),b=CUR;CUR=p;pants=pants||0x252936;
  function limb(x,y,len,r,c,end){var g=new THREE.Group();g.position.set(x,y,0);cyl(r*.78,r,len,c,0,-len/2,0,g);ball(r*.82,c,0,0,0,g);if(end)ball(r*.9,end,0,-len,0,g);p.add(g);return g}
@@ -126,7 +128,7 @@ function person(shirt,skin,hair,hat,pants){
  ball(.19,hair,-.15,2.22,-.02,p,1,.7,1);ball(.19,hair,.15,2.22,-.02,p,1,.7,1);
  if(hat){cyl(.29,.28,.1,0x272727,0,2.38,0,p);ball(.3,0x272727,0,2.48,0,p,1,.22,1)}
  var cl=[];p.traverse(function(m){if(m.isMesh&&m.material.color.getHex()===shirt)cl.push(m.material)});
- p.userData={legs:legs,arms:arms,cl:cl};CUR=b;b.add(p);return p;
+ p.userData={legs:legs,arms:arms,cl:cl,walking:false,realModel:null};CUR=b;b.add(p);humanTargets.push(p);if(humanAssetsReady&&humanSources.length)replaceHumanWithAsset(p,humanSources[(humanTargets.length-1)%humanSources.length]);return p;
 }
 var OUT=[0xF4F4F4,0xD1495B,0x2E6F95,0x2F7D3A,0xF2B84B];
 function outfit(){me.userData.cl.forEach(function(m){m.color.setHex(OUT[S.outfit%OUT.length])})}
@@ -562,7 +564,7 @@ function updOthers(dt){
  for(var k in others){var o=others[k];
   if(now-o.seen>6000){if(o.p.parent)o.p.parent.remove(o.p);if(o.car&&o.car.parent)o.car.parent.remove(o.car);delete others[k];updOnline();continue}
   var dx=o.tx-o.p.position.x,dz=o.tz-o.p.position.z,f=Math.min(1,dt*8);
-  o.p.position.x+=dx*f;o.p.position.z+=dz*f;
+  o.p.position.x+=dx*f;o.p.position.z+=dz*f;o.p.userData.walking=Math.hypot(dx,dz)>.05;
   var d=o.tr-o.p.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.p.rotation.y+=d*Math.min(1,dt*10);
   var sw=Math.hypot(dx,dz)>.05?Math.sin(tt*11):0,L=o.p.userData.legs,A=o.p.userData.arms;
   L[0].rotation.x=sw*.7;L[1].rotation.x=-sw*.7;A[0].rotation.x=-sw*.7;A[1].rotation.x=sw*.7;
@@ -616,7 +618,7 @@ function update(dt){
   else{A[0].rotation.x=-sw*.7;A[1].rotation.x=sw*.7}
   if(at==="hands")plate.position.y=1.4+(moving?Math.abs(sw)*.03:0);
  }
- coach.position.y=Math.sin(tt*2)*.02;mama.position.y=Math.sin(tt*2+1)*.02;trader.position.y=Math.sin(tt*2+2)*.02;
+ me.userData.walking=moving;coach.position.y=Math.sin(tt*2)*.02;mama.position.y=Math.sin(tt*2+1)*.02;trader.position.y=Math.sin(tt*2+2)*.02;
  var fo=(act&&act.st===fridge&&act.t>.4&&act.t<1.2)?-1.75:0;fpiv.rotation.y+=(fo-fpiv.rotation.y)*Math.min(1,dt*7);
  if(at==="stove"&&cookT<COOK){cookT+=dt;if(cookT>=COOK){cookT=COOK;toast("The stew is ready. Take the plate off the burner.");hud()}}
  flame.visible=at==="stove";flame.scale.setScalar(1+Math.sin(tt*20)*.1);
@@ -640,10 +642,11 @@ function update(dt){
  if(cur==="street"){
   WK.forEach(function(w){
    w.p.position.x+=w.dir*w.v*dt;if(w.p.position.x>120)w.dir=-1;if(w.p.position.x<-120)w.dir=1;
-   w.p.rotation.y=w.dir*Math.PI/2;var q=Math.sin(tt*7)*.38;w.p.userData.legs[0].rotation.x=q;w.p.userData.legs[1].rotation.x=-q;
+   w.p.rotation.y=w.dir*Math.PI/2;w.p.userData.walking=true;var q=Math.sin(tt*7)*.38;w.p.userData.legs[0].rotation.x=q;w.p.userData.legs[1].rotation.x=-q;
    w.p.userData.arms[0].rotation.x=-q;w.p.userData.arms[1].rotation.x=q;
   });
   crossers.forEach(function(w){
+   w.p.userData.walking=w.state==="crossing";
    if(w.state==="waiting"){
     w.wait-=dt;
     var clear=true;
@@ -675,6 +678,7 @@ function update(dt){
  var followDist=camDistance*(car.in?1.35:1),cp=Math.cos(camPitch);
  var desiredCam=new THREE.Vector3(camTarget.x+Math.sin(camYaw)*cp*followDist,camTarget.y+Math.sin(camPitch)*followDist,camTarget.z+Math.cos(camYaw)*cp*followDist);
  cam.position.lerp(desiredCam,Math.min(1,dt*7));cam.lookAt(camTarget);
+ humanTargets.forEach(function(p){var model=p.userData.realModel;if(!model)return;if(p.userData.humanMixer)p.userData.humanMixer.update(dt);else{var phase=tt+(p.id%13)*.31;model.position.y=p.userData.walking?Math.abs(Math.sin(phase*9))*.045:Math.sin(phase*1.8)*.008;model.rotation.z=p.userData.walking?Math.sin(phase*9)*.025:0}});
  updatePins();netStep(dt,moving);updOthers(dt);
 }
 /* ---------- Realistic CC0 GLB asset upgrade ---------- */
@@ -696,20 +700,52 @@ function replaceHouseWithAsset(entry,source){
  model.position.x+=entry.x;model.position.z+=entry.z;
  entry.root.visible=false;entry.parent.add(model);
 }
-function replaceStaticPersonWithAsset(target,source){
- var model=normalizeAsset(source.clone(true),2.15);
- while(target.children.length)target.remove(target.children[0]);
+function replaceHumanWithAsset(target,source){
+ var copy=(THREE.SkeletonUtils&&THREE.SkeletonUtils.clone)?THREE.SkeletonUtils.clone(source.scene):source.scene.clone(true);
+ var model=normalizeAsset(copy,2.15);
+ target.children.forEach(function(child){if(child!==model)child.visible=false});
  target.add(model);
+ target.userData.realModel=model;
+ target.userData.humanMixer=null;
+ if(source.animations&&source.animations.length){
+  var mixer=new THREE.AnimationMixer(model);
+  var walk=THREE.AnimationClip.findByName(source.animations,"Walk")||THREE.AnimationClip.findByName(source.animations,"walk")||source.animations[0];
+  mixer.clipAction(walk).play();target.userData.humanMixer=mixer;
+ }
 }
 var assetLoader=new THREE.GLTFLoader();
-assetLoader.load("https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947",function(g){carGroups.forEach(function(c){replaceCarWithAsset(c,g.scene)})},undefined,function(e){console.warn("Realistic car model unavailable; keeping detailed fallback cars.",e)});
+/* Distinct vehicle bodies and factory paint: sports coupe, sedan, SUV, pickup, wagon, red sedan, black SUV and Lagos taxi. */
+var carAssetUrls=[
+ "https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947",
+ "https://cdn.mint.gg/owned-artifacts/6dded84be505dbbd23abc4903f2f29f208f91e6af8d09ddb533382c1d571e8fb",
+ "https://cdn.mint.gg/owned-artifacts/66266d13216ab552070ca5c84221de50572bb63a2c276d135f356a4f234ca780",
+ "https://cdn.mint.gg/owned-artifacts/d5a5bf68b804c7952a6bd22abb83c4557b37a3cee752c52e57a2566577d10b5a",
+ "https://cdn.mint.gg/owned-artifacts/e19abc6651aa441cb29b15c4d0001f6f755d49b96d36bd175dc0864644536314",
+ "https://cdn.mint.gg/owned-artifacts/b3129206b0b55c25897905177871f56214f4cbbfef4bfd059ea48ee2820ef6ce",
+ "https://cdn.mint.gg/owned-artifacts/888cbe2c9ab99868c0c5ee4f7e2a43b6dc75972c53bccf013422f2a2be323089",
+ "https://cdn.mint.gg/owned-artifacts/a39f68026f666a03216181bf42196238ec7949e3db6b2d17e5d78650990c49bf"
+];
+var carAssetSources=new Array(carAssetUrls.length),carAssetDone=0;
+function applyCarFleet(){
+ var ready=carAssetSources.filter(Boolean);if(!ready.length)return;
+ carGroups.forEach(function(carGroup,i){replaceCarWithAsset(carGroup,ready[i%ready.length])});
+}
+carAssetUrls.forEach(function(url,i){assetLoader.load(url,function(g){carAssetSources[i]=g.scene;carAssetDone++;if(carAssetDone===carAssetUrls.length)applyCarFleet()},undefined,function(e){console.warn("A vehicle model failed to load; using available fleet models.",e);carAssetDone++;if(carAssetDone===carAssetUrls.length)applyCarFleet()})});
 assetLoader.load("https://cdn.mint.gg/owned-artifacts/e01d7a71c3c62bb2fc18bff17a46f7d195cec2bf17cc15c91a57b6727862d0e8",function(g){
  var home=houseInstances.find(function(h){return h.x===-34&&h.z===-8})||houseInstances[0];
  if(home)replaceHouseWithAsset(home,g.scene);
 },undefined,function(e){console.warn("Realistic house model unavailable; keeping detailed fallback buildings.",e)});
-assetLoader.load("https://cdn.mint.gg/owned-artifacts/66a66d41a30b6a5bd779dc4ee29fdd227531e837ae01ad8a8e3ba9b9f8fb3c6b",function(g){
- staticHumanTargets.forEach(function(p){replaceStaticPersonWithAsset(p,g.scene)});
-},undefined,function(e){console.warn("Realistic character model unavailable; keeping detailed fallback characters.",e)});
+/* Rigged, textured male and female NPCs. Existing movement and collision logic remains on their parent groups. */
+var humanAssetUrls=[
+ "https://models.codelove.in/models/business-male-01.glb",
+ "https://models.codelove.in/models/business-female-01.glb",
+ "https://models.codelove.in/models/business-female-02.glb"
+];
+var humanAssetDone=0;
+humanAssetUrls.forEach(function(url,i){assetLoader.load(url,function(g){
+ humanSources[i]={scene:g.scene,animations:g.animations||[]};humanAssetDone++;
+ if(humanAssetDone===humanAssetUrls.length){humanAssetsReady=true;humanTargets.forEach(function(p,j){replaceHumanWithAsset(p,humanSources[j%humanSources.length])})}
+},undefined,function(e){console.warn("A character model failed to load; retaining its fallback character.",e);humanAssetDone++;if(humanAssetDone===humanAssetUrls.length){humanAssetsReady=true;var ready=humanSources.filter(Boolean);if(ready.length)humanTargets.forEach(function(p,j){replaceHumanWithAsset(p,ready[j%ready.length])})}})});
 
 function loop(){requestAnimationFrame(loop);update(Math.min(clock.getDelta(),.05));renderer.render(scene,mapOn?omap:cam)}
 scene.background=new THREE.Color(SC.kitchen.bg);cam.position.set(0,7.5,11.5);hud();tagFor(me,myName);join(cur);logLine("","Tip: /name YourName changes your name. Tap a player’s name in chat to mute them, or type /report Name. Go outside to meet people.",true);loop();
