@@ -744,8 +744,8 @@ var humanAssetUrls=[
 var humanAssetDone=0;
 humanAssetUrls.forEach(function(url,i){assetLoader.load(url,function(g){
  humanSources[i]={scene:g.scene,animations:g.animations||[]};humanAssetDone++;
- if(humanAssetDone===humanAssetUrls.length){humanAssetsReady=true;humanTargets.forEach(function(p,j){replaceHumanWithAsset(p,humanSources[j%humanSources.length])})}
-},undefined,function(e){console.warn("A character model failed to load; retaining its fallback character.",e);humanAssetDone++;if(humanAssetDone===humanAssetUrls.length){humanAssetsReady=true;var ready=humanSources.filter(Boolean);if(ready.length)humanTargets.forEach(function(p,j){replaceHumanWithAsset(p,ready[j%ready.length])})}})});
+ if(humanAssetDone===humanAssetUrls.length){humanSources=humanSources.filter(Boolean);humanAssetsReady=true;if(humanSources.length)humanTargets.forEach(function(p,j){replaceHumanWithAsset(p,humanSources[j%humanSources.length])})}
+},undefined,function(e){console.warn("A character model failed to load; retaining its fallback character.",e);humanAssetDone++;if(humanAssetDone===humanAssetUrls.length){humanSources=humanSources.filter(Boolean);humanAssetsReady=true;if(humanSources.length)humanTargets.forEach(function(p,j){replaceHumanWithAsset(p,humanSources[j%humanSources.length])})}})});
 
 function loop(){requestAnimationFrame(loop);update(Math.min(clock.getDelta(),.05));renderer.render(scene,mapOn?omap:cam)}
 scene.background=new THREE.Color(SC.kitchen.bg);cam.position.set(0,7.5,11.5);hud();tagFor(me,myName);join(cur);logLine("","Tip: /name YourName changes your name. Tap a player’s name in chat to mute them, or type /report Name. Go outside to meet people.",true);loop();
