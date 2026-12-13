@@ -128,13 +128,13 @@ function person(shirt,skin,hair,hat,pants){
  ball(.19,hair,-.15,2.22,-.02,p,1,.7,1);ball(.19,hair,.15,2.22,-.02,p,1,.7,1);
  if(hat){cyl(.29,.28,.1,0x272727,0,2.38,0,p);ball(.3,0x272727,0,2.48,0,p,1,.22,1)}
  var cl=[];p.traverse(function(m){if(m.isMesh&&m.material.color.getHex()===shirt)cl.push(m.material)});
- p.userData={legs:legs,arms:arms,cl:cl,walking:false,realModel:null};CUR=b;b.add(p);humanTargets.push(p);if(humanAssetsReady&&humanSources.length)replaceHumanWithAsset(p,humanSources[(humanTargets.length-1)%humanSources.length]);return p;
+ p.userData={legs:legs,arms:arms,cl:cl,walking:false,realModel:null,collisionRadius:.45};CUR=b;b.add(p);humanTargets.push(p);if(humanAssetsReady&&humanSources.length)replaceHumanWithAsset(p,humanSources[(humanTargets.length-1)%humanSources.length]);return p;
 }
 var OUT=[0xF4F4F4,0xD1495B,0x2E6F95,0x2F7D3A,0xF2B84B];
 function outfit(){me.userData.cl.forEach(function(m){m.color.setHex(OUT[S.outfit%OUT.length])})}
 
 /* ---------- vehicles ---------- */
-var carGroups=[];
+var carGroups=[],vehicleGroups=[];
 function wheel(x,y,z,p){var c=cyl(.4,.4,.3,0x111111,x,y,z,p);c.rotation.z=Math.PI/2}
 function mkCar(col){
  var g=new THREE.Group(),b=CUR;CUR=g;
@@ -149,12 +149,12 @@ function mkCar(col){
  glow(.32,.16,.07,0xD62F2F,.68,.82,-2.14);glow(.32,.16,.07,0xD62F2F,-.68,.82,-2.14);
  [-1,1].forEach(function(x){var mirror=box(.22,.13,.3,col,x*1.03,1.35,.55);mirror.rotation.y=x*.18});
  [-1.1,1.1].forEach(function(x){[-1.32,1.32].forEach(function(z){wheel(x,.4,z);var hub=cyl(.2,.2,.315,0xAEB6BE,x,.4,z);hub.rotation.z=Math.PI/2;var cap=cyl(.075,.075,.325,0x555D66,x,.4,z);cap.rotation.z=Math.PI/2})});
- CUR=b;b.add(g);carGroups.push(g);return g;
+ g.userData.collisionHalfWidth=1.12;g.userData.collisionHalfLength=2.22;CUR=b;b.add(g);carGroups.push(g);vehicleGroups.push(g);return g;
 }
 function mkKeke(){
  var g=new THREE.Group(),b=CUR;CUR=g;
  box(1.5,1.1,2.2,0xF2C200,0,.95,0);box(1.6,.12,1.7,0x222222,0,1.75,-.2);box(1.2,.6,.1,0x9FD3E8,0,1.45,1.05);
- wheel(-.8,.4,.8);wheel(.8,.4,.8);wheel(0,.4,-.9);CUR=b;b.add(g);return g;
+ wheel(-.8,.4,.8);wheel(.8,.4,.8);wheel(0,.4,-.9);g.userData.collisionHalfWidth=.82;g.userData.collisionHalfLength=1.2;CUR=b;b.add(g);vehicleGroups.push(g);return g;
 }
 function parked(g,x,z,rot,w,d){g.position.set(x,0,z);g.rotation.y=rot;var sw=Math.abs(Math.sin(rot))>.5;colB(x,z,sw?d:w,sw?w:d)}
 
@@ -169,7 +169,7 @@ box(16,5,.3,0x6FA39A,0,2.5,-6.15);box(.3,5,12,0x6FA39A,-8.15,2.5,0);box(.3,5,12,
 glow(3,1.8,.1,0xBFE3FF,2.5,3.1,-5.95);box(3.2,.12,.14,0xFFFFFF,2.5,2.15,-5.9);box(3.2,.08,.14,0xFFFFFF,2.5,4,-5.9);
 flat(5.4,3.4,0xE0752B,-1,.02,1.6);flat(5,3,0x2C4A8C,-1,.03,1.6);
 box(3,1,1.2,0x7A4B2F,-3,.5,-5.3);box(3,1,1.2,0x7A4B2F,1.8,.5,-5.3);box(3.2,1,1.2,0x7A4B2F,5.6,.5,-5.3);
-box(3.1,.1,1.3,0xDCDCD6,1.8,1.05,-5.3);box(3.3,.1,1.3,0xDCDCD6,5.6,1.05,-5.3);box(3,1.05,1.3,0x3a3a40,-3,.53,-5.3);
+box(3.1,.1,1.3,0xDCDCD6,1.8,1.05,-5.3);box(3.3,.1,1.3,0xDCDCD6,5.6,1.05,-5.3);box(3,1.05,1.3,0x3a3a40,-3,.53,-5.3);colB(-3,-5.3,3,1.3);colB(1.8,-5.3,3.2,1.35);colB(5.6,-5.3,3.3,1.35);
 [[-3.6,-5.6],[-2.4,-5.6],[-3.6,-5],[-2.4,-5]].forEach(function(p){cyl(.3,.3,.06,0x111111,p[0],1.08,p[1])});
 box(3,.3,1.3,0x555560,-3,3.5,-5.4);box(.8,1.2,.8,0x555560,-3,4.3,-5.6);cyl(.38,.34,.4,0xB0B4BA,.6,1.25,-5.5);
 var flame=new THREE.Mesh(new THREE.TorusGeometry(.42,.05,8,24),new THREE.MeshBasicMaterial({color:0xFF8A1F}));flame.rotation.x=Math.PI/2;flame.position.set(-3.6,1.12,-5);flame.visible=false;CUR.add(flame);
@@ -263,10 +263,10 @@ flat(26,18,0xD8C69A,112,.035,-15);sign("LEKKI BEACH",112,4.5,-24,7);
 [[-120,-15],[-104,-15],[104,-15],[120,-15]].forEach(function(a){cyl(.25,.32,2.8,0x8B5A2B,a[0],1.4,a[1]);ball(1.5,0x2F8B50,a[0],3.2,a[1],null,1.2,.45,1.2);colC(a[0],a[1],.45)});
 flat(22,16,0x5FA24D,65,.035,20);sign("FREEDOM PARK",65,3.2,12,6);
 [[58,16],[72,16],[58,24],[72,24]].forEach(function(a){cyl(.2,.25,1.5,0x6B4423,a[0],.75,a[1]);ball(.95,0x2F7D3A,a[0],2.1,a[1]);colC(a[0],a[1],.5)});
-for(var lx=-120;lx<=120;lx+=20){[-28,28].forEach(function(z){cyl(.1,.12,5,0x55565B,lx,2.5,z);box(.9,.12,.12,0x55565B,lx+.35,4.9,z);glow(.55,.12,.12,0xFFF1A8,lx+.65,4.85,z)})}
-for(var tx=-118;tx<=118;tx+=16){[-40,40].forEach(function(z){cyl(.18,.22,1.4,0x6B4423,tx,.7,z);ball(.9,0x2F7D3A,tx,2.1,z);colC(tx,z,.45)})}
+for(var lx=-120;lx<=120;lx+=20){[-28,28].forEach(function(z){cyl(.1,.12,5,0x55565B,lx,2.5,z);box(.9,.12,.12,0x55565B,lx+.35,4.9,z);glow(.55,.12,.12,0xFFF1A8,lx+.65,4.85,z);colC(lx,z,.24)})}
+for(var tx=-118;tx<=118;tx+=16){[-40,40].forEach(function(z){cyl(.18,.22,1.4,0x6B4423,tx,.7,z);ball(.9,0x2F7D3A,tx,2.1,z);colC(tx,z,.5)})}
 /* Refinery skyline */
-[[-34,-30],[-26,-32],[-18,-30]].forEach(function(a){cyl(4,4,7,0xD9D9D9,a[0],3.5,a[1]);cyl(.6,.8,12,0x888888,a[0]+5,6,a[1]-2)});sign("Lagos Refinery",-26,9,-27,6);
+[[-34,-30],[-26,-32],[-18,-30]].forEach(function(a){cyl(4,4,7,0xD9D9D9,a[0],3.5,a[1]);cyl(.6,.8,12,0x888888,a[0]+5,6,a[1]-2);colC(a[0],a[1],4.2);colC(a[0]+5,a[1]-2,.7)});sign("Lagos Refinery",-26,9,-27,6);
 function tree(x,z){cyl(.2,.25,1.6,0x6B4423,x,.8,z);ball(1.1,0x2F7D3A,x,2.5,z);ball(.8,0x3C9448,x+.5,3.1,z-.2);colC(x,z,.5)}
 [[-42,1],[44,2],[-16,-3.6],[16,-3.6],[-30,2],[22,2],[8,15],[-6,16]].forEach(function(a){tree(a[0],a[1])});
 [[-24,-.8],[20,-1]].forEach(function(a){cyl(.1,.1,3.4,0x444444,a[0],1.7,a[1]);ball(.3,0xFFF4B0,a[0],3.5,a[1])});
@@ -426,6 +426,72 @@ function push(p,r,cols){cols.forEach(function(c){
  else{var qx=clamp(p.x,c.x0,c.x1),qz=clamp(p.z,c.z0,c.z1),dx=p.x-qx,dz=p.z-qz,d=Math.hypot(dx,dz);
   if(d<r){if(d>.001){p.x=qx+dx/d*r;p.z=qz+dz/d*r}else{var l=p.x-c.x0,rr=c.x1-p.x,tp=p.z-c.z0,bt=c.z1-p.z,m=Math.min(l,rr,tp,bt);if(m===l)p.x=c.x0-r;else if(m===rr)p.x=c.x1+r;else if(m===tp)p.z=c.z0-r;else p.z=c.z1+r}}}
 })}
+
+
+/* ---------- Shared world collision system ---------- */
+function pointBlockedByWorld(x,z,r,cols){
+ var q={x:x,z:z};push(q,r,cols);return Math.hypot(q.x-x,q.z-z)>.001;
+}
+function vehicleBoxesOverlap(ax,az,ay,ahw,ahl,b){
+ var bx=b.position.x,bz=b.position.z,by=b.rotation.y||0,bhw=b.userData.collisionHalfWidth||1.1,bhl=b.userData.collisionHalfLength||2.2;
+ var ac=Math.cos(ay),as=Math.sin(ay),bc=Math.cos(by),bs=Math.sin(by),dx=bx-ax,dz=bz-az;
+ var axes=[[ac,-as],[as,ac],[bc,-bs],[bs,bc]];
+ for(var i=0;i<axes.length;i++){
+  var ux=axes[i][0],uz=axes[i][1],distance=Math.abs(dx*ux+dz*uz);
+  var ar=ahw*Math.abs(ac*ux-as*uz)+ahl*Math.abs(as*ux+ac*uz);
+  var br=bhw*Math.abs(bc*ux-bs*uz)+bhl*Math.abs(bs*ux+bc*uz);
+  if(distance>=ar+br)return false;
+ }
+ return true;
+}
+function pointInsideVehicleAt(x,z,r,cx,cz,yaw,hw,hl){
+ var c=Math.cos(yaw),sn=Math.sin(yaw),dx=x-cx,dz=z-cz;
+ var lx=dx*c-dz*sn,lz=dx*sn+dz*c;
+ return Math.abs(lx)<hw+r&&Math.abs(lz)<hl+r;
+}
+function vehicleBlocked(g,x,z,yaw,roomData){
+ var u=g.userData||{},hw=u.collisionHalfWidth||1.12,hl=u.collisionHalfLength||2.22,c=Math.cos(yaw),sn=Math.sin(yaw);
+ var samples=[[0,0],[0,hl*.88],[0,-hl*.88],[hw*.82,0],[-hw*.82,0],[hw*.72,hl*.72],[-hw*.72,hl*.72],[hw*.72,-hl*.72],[-hw*.72,-hl*.72]];
+ for(var i=0;i<samples.length;i++){
+  var lx=samples[i][0],lz=samples[i][1],wx=x+lx*c+lz*sn,wz=z-lx*sn+lz*c;
+  if(pointBlockedByWorld(wx,wz,.46,roomData.col))return true;
+ }
+ for(var j=0;j<vehicleGroups.length;j++){
+  var other=vehicleGroups[j];if(other===g||other.parent!==roomData.g||!other.visible)continue;
+  if(vehicleBoxesOverlap(x,z,yaw,hw,hl,other))return true;
+ }
+ for(var k=0;k<humanTargets.length;k++){
+  var p=humanTargets[k];if(p===me||p.parent!==roomData.g||!p.visible)continue;
+  if(pointInsideVehicleAt(p.position.x,p.position.z,p.userData.collisionRadius||.45,x,z,yaw,hw,hl))return true;
+ }
+ return false;
+}
+function pushPersonFromVehicle(p,r,v){
+ var yaw=v.rotation.y||0,c=Math.cos(yaw),sn=Math.sin(yaw),dx=p.position.x-v.position.x,dz=p.position.z-v.position.z;
+ var lx=dx*c-dz*sn,lz=dx*sn+dz*c,hw=(v.userData.collisionHalfWidth||1.1)+r,hl=(v.userData.collisionHalfLength||2.2)+r;
+ var px=hw-Math.abs(lx),pz=hl-Math.abs(lz);
+ if(px<=0||pz<=0)return;
+ if(px<pz)lx=(lx<0?-1:1)*(hw+.002);else lz=(lz<0?-1:1)*(hl+.002);
+ p.position.x=v.position.x+lx*c+lz*sn;p.position.z=v.position.z-lx*sn+lz*c;
+}
+function resolvePedestrianCollisions(roomData){
+ var people=[];
+ for(var i=0;i<humanTargets.length;i++){var p=humanTargets[i];if(p.parent===roomData.g&&p.visible)people.push(p)}
+ function clearPerson(p){
+  var r=p.userData.collisionRadius||.45;
+  p.position.x=clamp(p.position.x,roomData.b.x0,roomData.b.x1);p.position.z=clamp(p.position.z,roomData.b.z0,roomData.b.z1);
+  push(p.position,r,roomData.col);
+  for(var v=0;v<vehicleGroups.length;v++){var carBody=vehicleGroups[v];if(carBody.parent===roomData.g&&carBody.visible)pushPersonFromVehicle(p,r,carBody)}
+ }
+ for(var pass=0;pass<4;pass++){
+  for(var a=0;a<people.length;a++)clearPerson(people[a]);
+  for(var a=0;a<people.length;a++)for(var b=a+1;b<people.length;b++){
+   var pa=people[a],pb=people[b],dx=pb.position.x-pa.position.x,dz=pb.position.z-pa.position.z,d=Math.hypot(dx,dz),min=(pa.userData.collisionRadius||.45)+(pb.userData.collisionRadius||.45);
+   if(d<min){if(d<.001){dx=((a+b)%2?1:-1);dz=0;d=1}var n=(min-d)*.5,ix=dx/d*n,iz=dz/d*n;pa.position.x-=ix;pa.position.z-=iz;pb.position.x+=ix;pb.position.z+=iz}
+  }
+ }
+ for(var f=0;f<people.length;f++)clearPerson(people[f]);
+}
 
 /* ---------- input ---------- */
 var keys={},jx=0,jz=0;
@@ -596,7 +662,7 @@ function update(dt){
   if(cur==="street"){crossers.forEach(function(w){if(w.state!=="crossing")return;var dx=w.p.position.x-(car.x+Math.sin(car.h)*2.4),dz=w.p.position.z-(car.z+Math.cos(car.h)*2.4);if(Math.hypot(dx,dz)<11)car.v*=Math.max(0,1-dt*12)})}
   car.h-=stv*Math.min(1,Math.abs(car.v)/5)*1.8*dt*(car.v>=0?1:-1);
   var nextX=clamp(car.x+Math.sin(car.h)*car.v*dt,-126,126),nextZ=clamp(car.z+Math.cos(car.h)*car.v*dt,-52,52);
-  if(cur==="street"){var blockedByTraffic=traffic.some(function(o){var dx=nextX-o.g.position.x,dz=nextZ-o.g.position.z;return dx*dx+dz*dz<10.5});if(blockedByTraffic){nextX=car.x;nextZ=car.z;car.v=0}}
+  if(cur==="street"){cc1.x=cc2.x=1e5;if(vehicleBlocked(ride,nextX,nextZ,car.h,s)){nextX=car.x;nextZ=car.z;car.v=0}}
   car.x=nextX;car.z=nextZ;
   var fx=Math.sin(car.h),fz=Math.cos(car.h);cc1.x=cc2.x=1e5;
   [1.2,-1.2].forEach(function(o){var q={x:car.x+fx*o,z:car.z+fz*o},x0=q.x,z0=q.z;push(q,1.15,s.col);if(q.x!==x0||q.z!==z0){car.x+=q.x-x0;car.z+=q.z-z0;car.v*=.7}});
@@ -634,11 +700,9 @@ function update(dt){
    if(o.axis==="x"&&Math.abs(o.lane-7)<2){crossers.forEach(function(w){if(w.state!=="crossing")return;var ahead=(w.p.position.x-o.pos)*o.dir;if(ahead>0&&ahead<22&&Math.abs(w.p.position.z-o.lane)<2.7)target=0;});}
    traffic.forEach(function(other){if(other===o||other.axis!==o.axis||Math.abs(other.lane-o.lane)>.2||other.dir!==o.dir)return;var gap=(other.pos-o.pos)*o.dir;if(gap>0&&gap<7)target=Math.min(target,Math.max(0,other.currentSpeed*(gap-2)/5));});
    o.currentSpeed+=(target-o.currentSpeed)*Math.min(1,dt*3.5);
-   var proposed=o.pos+o.dir*o.currentSpeed*dt;
-   /* Prevent traffic from overlapping at junctions and in shared lanes. */
-   var hit=traffic.some(function(other){if(other===o)return false;var dx=(o.axis==="x"?proposed:o.lane)-other.g.position.x,dz=(o.axis==="x"?o.lane:proposed)-other.g.position.z;return dx*dx+dz*dz<10.5});
-   if(hit){o.currentSpeed=0}else{o.pos=proposed}
-   if(car.in&&cur==="street"){var pdx=(o.axis==="x"?o.pos:o.lane)-car.x,pdz=(o.axis==="x"?o.lane:o.pos)-car.z;if(pdx*pdx+pdz*pdz<10.5)o.currentSpeed=0}
+   var proposed=o.pos+o.dir*o.currentSpeed*dt,candidateX=o.axis==="x"?proposed:o.lane,candidateZ=o.axis==="x"?o.lane:proposed;
+   /* Traffic checks buildings, trees, parked/moving cars and pedestrians before advancing. */
+   if(vehicleBlocked(o.g,candidateX,candidateZ,o.g.rotation.y,SC.street)){o.currentSpeed=0}else{o.pos=proposed}
    var limit=o.axis==="x"?126:52;if(o.pos>limit)o.pos=-limit;if(o.pos<-limit)o.pos=limit;
    if(o.axis==="x")o.g.position.set(o.pos,0,o.lane);else o.g.position.set(o.lane,0,o.pos);
   });
@@ -698,7 +762,7 @@ function update(dt){
   cam.position.lerp(desiredCam,Math.min(1,dt*7));cam.lookAt(camTarget);
  }
  humanTargets.forEach(function(p){var model=p.userData.realModel;if(!model)return;if(p.userData.humanMixer)p.userData.humanMixer.update(dt);else{var phase=tt+(p.id%13)*.31;model.position.y=p.userData.walking?Math.abs(Math.sin(phase*9))*.045:Math.sin(phase*1.8)*.008;model.rotation.z=p.userData.walking?Math.sin(phase*9)*.025:0}});
- updatePins();netStep(dt,moving);updOthers(dt);
+ updOthers(dt);resolvePedestrianCollisions(s);updatePins();netStep(dt,moving);
 }
 /* ---------- Realistic CC0 GLB asset upgrade ---------- */
 function normalizeAsset(root,targetLength){
