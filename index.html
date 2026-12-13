@@ -29,6 +29,7 @@ canvas{display:block;width:100%;height:100%}
 #act small{display:block;font-size:11px;font-weight:600}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .2s}
 #mapb{left:calc(10px + env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
+#weatherb{left:calc(10px + env(safe-area-inset-left,0px));top:calc(142px + env(safe-area-inset-top,0px));color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer;display:none}
 #map{position:fixed;inset:0;display:none;pointer-events:none}
 #maptabs{left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));font-weight:700}
 .pin{position:fixed;transform:translate(-50%,-100%);background:#fff;color:#15130E;border:2px solid #15130E;border-radius:14px;padding:2px 8px;font:700 11px system-ui,sans-serif;white-space:nowrap}
@@ -52,6 +53,7 @@ canvas{display:block;width:100%;height:100%}
 <div id="stick"><div id="knob"></div></div>
 <button id="act" aria-label="Action">Act<small>or press E</small></button>
 <button id="mapb" class="g">Map</button>
+<button id="weatherb" class="g">Weather: Clear</button>
 <button id="chatb" class="g">Chat</button>
 <div id="chat" class="g"><div id="clog"></div><input id="cin" maxlength="120" placeholder="Say something nice…" autocomplete="off"></div>
 <div id="map"><div id="maptabs" class="g">Lagos · Pine Crescent</div><div id="pins"></div></div>
@@ -78,6 +80,7 @@ var hemiLight=new THREE.HemisphereLight(0xfff3dc,0x56483a,.65);scene.add(hemiLig
 var sun=new THREE.DirectionalLight(0xfff0d8,.95);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;
 var sc=sun.shadow.camera;sc.left=-14;sc.right=14;sc.top=12;sc.bottom=-12;sc.far=60;scene.add(sun);scene.add(sun.target);
 var DAY_LENGTH_SECONDS=720,DAY_START_HOUR=8,gameHour=8,daylight=1,nightLevel=0,clockUiTimer=0;
+var weatherMode=0,weatherNames=["Clear","Cloudy","Rain"],weatherTint=new THREE.Color(0x657386),weatherGroup=null,cloudLayer=null,rainLines=null,rainPositions=null,weatherClouds=[],roadMaterials=[],lastWeatherVisual=-1;
 var skyScratch=new THREE.Color(),sunScratch=new THREE.Color(),groundScratch=new THREE.Color(),paletteScratch=new THREE.Color();
 var SKY_STOPS=[[0,0x111a34],[5,0x263b60],[6.5,0xdf936e],[8,0x9bd3f5],[16.5,0x9bd3f5],[18,0xec936b],[19.5,0x334a70],[21,0x17243e],[24,0x111a34]];
 var SUN_STOPS=[[0,0x8999b5],[5,0xd79b82],[7,0xffe0ae],[10,0xfff4db],[16,0xfff4db],[18,0xffaa77],[20,0xa0a9c3],[24,0x8999b5]];
@@ -87,16 +90,16 @@ function updateDayNight(px,pz,dt){
  gameHour=(DAY_START_HOUR+tt*24/DAY_LENGTH_SECONDS)%24;
  var rise=smoothRange(gameHour,5.4,7.5),set=1-smoothRange(gameHour,17.1,19.2);daylight=rise*set;nightLevel=1-daylight;
  if(cur==="street"){
-  sampleTimeColor(SKY_STOPS,gameHour,skyScratch);scene.background.copy(skyScratch);if(scene.fog)scene.fog.color.copy(skyScratch);
+  sampleTimeColor(SKY_STOPS,gameHour,skyScratch);scene.background.copy(skyScratch);if(weatherMode===1)scene.background.lerp(weatherTint,.30);else if(weatherMode===2)scene.background.lerp(weatherTint,.52);if(scene.fog)scene.fog.color.copy(scene.background);
   sampleTimeColor(SUN_STOPS,gameHour,sunScratch);sun.color.copy(sunScratch);
   hemiLight.color.setHex(0x17243d).lerp(groundScratch.setHex(0xfff0d6),daylight);
   hemiLight.groundColor.setHex(0x111927).lerp(groundScratch.setHex(0x665b4c),daylight);
-  hemiLight.intensity=.12+daylight*.62;sun.intensity=.025+daylight*.97;
+  hemiLight.intensity=(.12+daylight*.62)*(weatherMode===1?.84:weatherMode===2?.68:1);sun.intensity=(.025+daylight*.97)*(weatherMode===1?.72:weatherMode===2?.48:1);
   clockUiTimer-=dt;if(clockUiTimer<=0){var hh=Math.floor(gameHour),mm=Math.floor((gameHour-hh)*60),shown=hh%12||12,period=hh>=12?"PM":"AM";var label=nightLevel>.82?"Night":gameHour<7.5?"Sunrise":gameHour>=17.3?"Sunset":gameHour<12?"Morning":gameHour<16?"Afternoon":"Evening";$("dayclock").textContent=("0"+shown).slice(-2)+":"+("0"+mm).slice(-2)+" "+period+" · "+label;$("dayclock").style.display="block";clockUiTimer=.25}
  }else{
   hemiLight.color.setHex(0xfff3dc);hemiLight.groundColor.setHex(0x56483a);hemiLight.intensity=.65;sun.color.setHex(0xfff0d8);sun.intensity=.95;$("dayclock").style.display="none";
  }
- var lampsOn=cur==="street"&&nightLevel>.22;
+ var lampsOn=cur==="street"&&(nightLevel>.22||weatherMode===2);
  for(var i=0;i<streetLampBulbs.length;i++){var bulb=streetLampBulbs[i];bulb.visible=lampsOn;if(bulb.material)bulb.material.color.setHex(0xffd58a)}
  for(var j=0;j<vehicleGroups.length;j++){var heads=vehicleGroups[j].userData.headlights||[];for(var h=0;h<heads.length;h++)heads[h].visible=lampsOn}
 }
@@ -117,7 +120,7 @@ function speck(base,cols,n,s){return function(q,w,h){q.fillStyle=base;q.fillRect
 var TGRASS=mkTex(128,128,speck("#6FAE5B",["#5F9F4C","#7DBB68","#68A855"],1100,2),60,20);
 var TROAD=mkTex(128,128,speck("#3B3B42",["#33333A","#45454D","#2E2E34"],900,2),60,2);
 function plankTex(col,W,D){var css="#"+("000000"+col.toString(16)).slice(-6);return mkTex(128,128,function(q,w,h){q.fillStyle=css;q.fillRect(0,0,w,h);for(var r=0;r<4;r++){q.fillStyle="rgba(0,0,0,"+(.04+Math.random()*.1)+")";q.fillRect(0,r*32,w,32);q.fillStyle="rgba(0,0,0,.35)";q.fillRect(0,r*32+30,w,2);q.fillRect(Math.random()*w,r*32,2,30)}},W/4,D/4)}
-function flat(w,d,c,x,y,z,tx){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),tx?new THREE.MeshStandardMaterial({map:tx,roughness:.95}):mat(c,.95));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;CUR.add(m);return m}
+function flat(w,d,c,x,y,z,tx){var surfaceMat=tx?new THREE.MeshStandardMaterial({map:tx,roughness:.95}):mat(c,.95);if(tx===TROAD)roadMaterials.push(surfaceMat);var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),surfaceMat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;CUR.add(m);return m}
 function sign(txt,x,y,z,w){
  var c=document.createElement("canvas");c.width=512;c.height=128;var q=c.getContext("2d");
  q.fillStyle="#F6B800";q.fillRect(0,0,512,128);q.fillStyle="#15130E";q.font="bold 46px system-ui,sans-serif";q.textAlign="center";q.textBaseline="middle";q.fillText(txt,256,66);
@@ -337,6 +340,34 @@ var sigRed=ball(.22,0x661111,0,3.35,0,signal);
 var sigAmber=ball(.22,0x665511,0,2.75,0,signal);
 var sigGreen=ball(.22,0x116622,0,2.15,0,signal);
 signal.position.set(3.8,0,3.7);
+
+/* ---------- Dynamic Lagos weather ---------- */
+var weatherCUR=CUR;CUR=SC.street.g;
+weatherGroup=new THREE.Group();SC.street.g.add(weatherGroup);weatherGroup.visible=false;
+cloudLayer=new THREE.Group();weatherGroup.add(cloudLayer);
+var cloudGeo=new THREE.SphereGeometry(1.7,12,8),cloudMat=new THREE.MeshBasicMaterial({color:0xc4ced9,transparent:true,opacity:.76,depthWrite:false});
+for(var ci=0;ci<9;ci++){
+ var cloud=new THREE.Group();cloud.position.set((ci%3-1)*15+(Math.random()-.5)*5,17+(ci%3)*1.2,(Math.floor(ci/3)-1)*15);
+ for(var cj=0;cj<5;cj++){var cm=new THREE.Mesh(cloudGeo,cloudMat);cm.position.set((cj-2)*1.7,(cj%2)*.35,Math.sin(cj*1.4)*.7);cm.scale.set(1.45,.62,.9);cloud.add(cm)}
+ cloudLayer.add(cloud);weatherClouds.push(cloud);
+}
+var rainCount=620;rainPositions=new Float32Array(rainCount*6);
+for(var ri=0;ri<rainCount;ri++){var rk=ri*6,rx=(Math.random()-.5)*54,ry=4+Math.random()*22,rz=(Math.random()-.5)*46;rainPositions[rk]=rx;rainPositions[rk+1]=ry;rainPositions[rk+2]=rz;rainPositions[rk+3]=rx-.12;rainPositions[rk+4]=ry-.68;rainPositions[rk+5]=rz+.08}
+var rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute("position",new THREE.BufferAttribute(rainPositions,3));
+rainLines=new THREE.LineSegments(rainGeometry,new THREE.LineBasicMaterial({color:0xb8d6ed,transparent:true,opacity:.5,depthWrite:false}));rainLines.frustumCulled=false;rainLines.visible=false;weatherGroup.add(rainLines);
+CUR=weatherCUR;
+function setWeatherMode(next){weatherMode=(next+weatherNames.length)%weatherNames.length;lastWeatherVisual=-1;toast("Weather changed: "+weatherNames[weatherMode])}
+$("weatherb").addEventListener("click",function(){setWeatherMode(weatherMode+1)});
+function updateWeatherVisuals(px,pz,dt){
+ var isStreet=cur==="street",wet=isStreet&&weatherMode===2;
+ $("weatherb").style.display=isStreet?"block":"none";$("weatherb").textContent="Weather: "+weatherNames[weatherMode];
+ if(weatherGroup){weatherGroup.visible=isStreet&&weatherMode!==0;weatherGroup.position.set(px,0,pz);cloudLayer.visible=isStreet&&weatherMode>0;rainLines.visible=isStreet&&weatherMode===2}
+ if(lastWeatherVisual!==weatherMode){for(var rm=0;rm<roadMaterials.length;rm++){roadMaterials[rm].roughness=wet?.32:.95;roadMaterials[rm].metalness=wet?.2:.02;roadMaterials[rm].color.setHex(wet?0x8998a7:0xffffff)}lastWeatherVisual=weatherMode}
+ if(wet&&rainLines){var arr=rainLines.geometry.attributes.position.array;
+  for(var ri=0;ri<rainPositions.length/6;ri++){var k=ri*6;arr[k+1]-=22*dt;arr[k+4]-=22*dt;arr[k]-=1.15*dt;arr[k+3]=arr[k]-.12;arr[k+5]=arr[k+2]+.08;if(arr[k+1]<.25){var nx=(Math.random()-.5)*54,nz=(Math.random()-.5)*46,ny=15+Math.random()*13;arr[k]=nx;arr[k+1]=ny;arr[k+2]=nz;arr[k+3]=nx-.12;arr[k+4]=ny-.68;arr[k+5]=nz+.08}}
+  rainLines.geometry.attributes.position.needsUpdate=true;
+ }
+}
 
 
 /* ---------- Mama Put Kitchen ---------- */
@@ -771,6 +802,7 @@ function update(dt){
  if(p!==lastP){lastP=p;var e=$("prompt");e.textContent=p;e.style.display=p?"block":"none"}
  var px=me.position.x,pz=me.position.z;
  updateDayNight(px,pz,dt);
+ updateWeatherVisuals(px,pz,dt);
  me.visible=!car.in;
  if(insideHome){
   /* Fixed wide cutaway camera. Disable cast shadows indoors to prevent wall shadows forming dark wedges outside the room. */
