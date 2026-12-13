@@ -282,7 +282,7 @@ var WK=[[0x2E6F95,0x7a5036,0x1a1410,-30,2.4,1.6],[0xB5473A,0x4a2e1e,0x241a14,10,
 var traffic=[];
 function addTraffic(color,axis,lane,dir,start,speed){
  var g=mkCar(color),o={g:g,axis:axis,lane:lane,dir:dir,pos:start,speed:speed,currentSpeed:speed};
- g.scale.setScalar(.82);
+ g.scale.setScalar(.95);
  if(axis==="x"){g.position.set(start,0,lane);g.rotation.y=dir>0?Math.PI/2:-Math.PI/2}
  else{g.position.set(lane,0,start);g.rotation.y=dir>0?0:Math.PI}
  traffic.push(o);return o;
