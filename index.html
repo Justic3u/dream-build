@@ -585,7 +585,7 @@ function update(dt){
   if(busy){thr=0;stv=0}
   car.v+=thr*(thr>0?11:15)*dt;if(!thr)car.v-=Math.sign(car.v)*Math.min(Math.abs(car.v),7*dt);
   car.v=clamp(car.v,-5,15);
-  if(cur==="street"){crossers.forEach(function(w){if(w.state!=="crossing")return;var dx=w.p.position.x-(car.x+Math.sin(car.h)*2.4),dz=w.p.position.z-(car.z+Math.cos(car.h)*2.4);if(Math.hypot(dx,dz)<3.8)car.v*=Math.max(0,1-dt*12)})}
+  if(cur==="street"){crossers.forEach(function(w){if(w.state!=="crossing")return;var dx=w.p.position.x-(car.x+Math.sin(car.h)*2.4),dz=w.p.position.z-(car.z+Math.cos(car.h)*2.4);if(Math.hypot(dx,dz)<11)car.v*=Math.max(0,1-dt*12)})}
   car.h-=stv*Math.min(1,Math.abs(car.v)/5)*1.8*dt*(car.v>=0?1:-1);
   car.x=clamp(car.x+Math.sin(car.h)*car.v*dt,-126,126);car.z=clamp(car.z+Math.cos(car.h)*car.v*dt,-52,52);
   var fx=Math.sin(car.h),fz=Math.cos(car.h);cc1.x=cc2.x=1e5;
@@ -621,7 +621,7 @@ function update(dt){
    var target=o.speed,atMain=o.axis==="x"?Math.abs(o.lane-7)<2:Math.abs(o.lane)<2;
    if(atMain){var green=o.axis==="x"?horizontalGreen:verticalGreen,stopAt=o.dir>0?-7:7,dist=(stopAt-o.pos)*o.dir;if(!green&&dist>-1&&dist<9)target=0;else if(dist>=9&&dist<15)target=o.speed*.45;}
    /* Yield before the marked crossing; do not enter the pedestrian's path. */
-   if(o.axis==="x"&&Math.abs(o.lane-7)<2){crossers.forEach(function(w){if(w.state!=="crossing")return;var ahead=(w.p.position.x-o.pos)*o.dir;if(ahead>0&&ahead<13&&Math.abs(w.p.position.z-o.lane)<2.7)target=0;});}
+   if(o.axis==="x"&&Math.abs(o.lane-7)<2){crossers.forEach(function(w){if(w.state!=="crossing")return;var ahead=(w.p.position.x-o.pos)*o.dir;if(ahead>0&&ahead<22&&Math.abs(w.p.position.z-o.lane)<2.7)target=0;});}
    traffic.forEach(function(other){if(other===o||other.axis!==o.axis||Math.abs(other.lane-o.lane)>.2||other.dir!==o.dir)return;var gap=(other.pos-o.pos)*o.dir;if(gap>0&&gap<7)target=Math.min(target,Math.max(0,other.currentSpeed*(gap-2)/5));});
    o.currentSpeed+=(target-o.currentSpeed)*Math.min(1,dt*3.5);o.pos+=o.dir*o.currentSpeed*dt;
    var limit=o.axis==="x"?126:52;if(o.pos>limit)o.pos=-limit;if(o.pos<-limit)o.pos=limit;
